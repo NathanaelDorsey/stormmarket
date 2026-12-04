@@ -59,7 +59,7 @@ services:
       PMA_USER: root
       PMA_PASSWORD: rootpassword
     ports:
-      - "8081:80"
+      - "127.0.0.1:8081:80"
     depends_on:
       - mysql-local
       - mysql-demo

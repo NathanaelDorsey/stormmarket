@@ -124,13 +124,17 @@ public class AuthController {
     }
 
     /**
-     * Logs out the user by clearing the refresh token cookie.
+     * Logs out the user by clearing the refresh token cookie and revoking all tokens.
      *
-     * @param response the HTTP response to clear cookie
+     * @param authentication the current authenticated user's security context
+     * @param response       the HTTP response to clear cookie
      * @return empty OK response
      */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletResponse response) {
+    public ResponseEntity<Void> logout(Authentication authentication, HttpServletResponse response) {
+        if (authentication != null && authentication.isAuthenticated()) {
+            authService.revokeAllUserTokens(authentication.getName());
+        }
         clearRefreshTokenCookie(response);
         return ResponseEntity.ok().build();
     }

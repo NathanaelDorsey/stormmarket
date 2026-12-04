@@ -1,10 +1,12 @@
 // Header Component with Navigation
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 export function Header() {
   const { user, isAuthenticated, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   return (
     <header className="header">
@@ -42,7 +44,7 @@ export function Header() {
               </Link>
               <div className="user-menu">
                 <span className="user-name">{user?.firstName || user?.username}</span>
-                <button onClick={logout} className="btn btn-outline btn-sm">
+                <button onClick={() => { logout(); navigate('/'); }} className="btn btn-outline btn-sm">
                   Logout
                 </button>
               </div>

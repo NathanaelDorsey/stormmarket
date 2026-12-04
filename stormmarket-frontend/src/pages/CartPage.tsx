@@ -90,6 +90,14 @@ export function CartPage() {
   const cartData = cart as CartResponse | undefined;
   const isEmpty = !cartData || !cartData.items || cartData.items.length === 0;
 
+  // Compute totals from items since backend doesn't return them
+  const computeSubtotal = (items: CartItemResponse[]) =>
+    items.reduce((sum, item) => sum + item.productPrice * item.quantity, 0);
+
+  const subtotal = cartData ? computeSubtotal(cartData.items) : 0;
+  const discountAmount = cartData?.discountAmount ?? 0;
+  const total = subtotal - discountAmount;
+
   const handleQuantityChange = (productId: number, quantity: number) => {
     if (quantity < 1) {
       removeItemMutation.mutate(productId);
@@ -169,7 +177,7 @@ export function CartPage() {
                           }}
                         />
                       </td>
-                      <td><strong>${item.subtotal.toFixed(2)}</strong></td>
+                      <td><strong>${(item.productPrice * item.quantity).toFixed(2)}</strong></td>
                       <td>
                         <button
                           onClick={() => removeItemMutation.mutate(item.productId)}
@@ -227,19 +235,19 @@ export function CartPage() {
 
               <div className="summary-row">
                 <span>Subtotal ({cartData!.items.length} items)</span>
-                <span>${cartData!.subtotal.toFixed(2)}</span>
+                <span>${subtotal.toFixed(2)}</span>
               </div>
 
-              {cartData!.discountAmount > 0 && (
+              {discountAmount > 0 && (
                 <div className="summary-row" style={{ color: 'var(--color-success)' }}>
                   <span>Discount ({cartData!.couponCode})</span>
-                  <span>-${cartData!.discountAmount.toFixed(2)}</span>
+                  <span>-${discountAmount.toFixed(2)}</span>
                 </div>
               )}
 
               <div className="summary-row total">
                 <span>Total</span>
-                <span>${cartData!.total.toFixed(2)}</span>
+                <span>${total.toFixed(2)}</span>
               </div>
 
               <Link

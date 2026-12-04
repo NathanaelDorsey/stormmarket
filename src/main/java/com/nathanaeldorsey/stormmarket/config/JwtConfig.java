@@ -14,6 +14,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.security.converter.RsaKeyConverters;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -28,6 +29,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
  * Loads RSA public and private keys from PEM files (configurable via properties or
  * environment variables), builds a Nimbus JwtEncoder/decoder pair, and installs a custom
  * JWT validator that rejects tokens for inactive or non-existent users.
+ * Enforces token type validation: only access tokens (type=access) can access protected resources.
  * Enables @Scheduled annotation support for order expiration job.
  */
 public class JwtConfig {
@@ -99,6 +101,7 @@ public class JwtConfig {
 
     /**
      * Creates a JWT decoder that validates tokens and checks user accounts are active.
+     * Only accepts access tokens (type=access) for protected resources.
      *
      * @param publicKey          the RSA public key
      * @param activeUserJwtValidator validates that the token's user is active
@@ -114,6 +117,13 @@ public class JwtConfig {
 
             if (result.hasErrors()) {
                 return result;
+            }
+
+            // Require token type to be "access" for protected resource access
+            String tokenType = jwt.getClaimAsString("type");
+            if (!"access".equals(tokenType)) {
+                return OAuth2TokenValidatorResult.failure(
+                        new OAuth2Error("invalid_token", "Token type must be access", null));
             }
 
             if (!activeUserJwtValidator.test(jwt)) {

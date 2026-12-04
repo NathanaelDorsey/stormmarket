@@ -78,7 +78,7 @@ export function OrderHistoryPage() {
                 <div>
                   <span className="order-id">Order #{order.id}</span>
                   <span style={{ marginLeft: '1rem', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-                    {formatDate(order.createdAt)}
+                    {formatDate(order.createdAt || '')}
                   </span>
                 </div>
                 <span className={`order-status ${getStatusClass(order.status)}`}>

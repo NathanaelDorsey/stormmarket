@@ -5,6 +5,10 @@ spring:
   application:
     name: stormmarket
 
+  # Default profile is local if none specified
+  profiles:
+    default: local
+
   # Common datasource settings (URL/credentials in profile-specific files)
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver

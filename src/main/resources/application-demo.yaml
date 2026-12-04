@@ -8,7 +8,7 @@ spring:
       on-profile: demo
 
   datasource:
-    url: ${STORMMARKET_DEMO_DB_URL:jdbc:mysql://localhost:3306/stormmarket_demo}
+    url: ${STORMMARKET_DEMO_DB_URL:jdbc:mysql://localhost:3307/stormmarket_demo}
     username: ${STORMMARKET_DEMO_DB_USERNAME:stormmarket_demo}
     password: ${STORMMARKET_DEMO_DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver

@@ -9,6 +9,9 @@ let currentAccessToken: string | null = null;
 let isRefreshing = false;
 let refreshPromise: Promise<string> | null = null;
 
+// API base URL from environment (defaults to Vite proxy in dev)
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+
 export function getAccessToken(): string | null {
   return currentAccessToken;
 }
@@ -19,7 +22,7 @@ export function setAuthToken(token: string | null) {
 
 // Create the typed client
 export const apiClient = createClient<paths>({
-  baseUrl: '',
+  baseUrl: API_BASE_URL,
   credentials: 'include', // Important for httpOnly cookies (refresh token)
   headers: {
     'Content-Type': 'application/json',
@@ -42,7 +45,7 @@ apiClient.use({
       if (!isRefreshing) {
         isRefreshing = true;
         refreshPromise = (async () => {
-          const refreshResp = await fetch('/v1/auth/refresh', {
+          const refreshResp = await fetch(`${API_BASE_URL}/v1/auth/refresh`, {
             method: 'POST',
             credentials: 'include',
           });
@@ -58,12 +61,13 @@ apiClient.use({
         });
       }
       await refreshPromise;
-      // Retry original request with new token
-      request.headers.set('Authorization', `Bearer ${currentAccessToken}`);
-      return fetch(request.url, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
+      // Clone request and retry with new token (body can only be consumed once)
+      const clonedRequest = request.clone();
+      clonedRequest.headers.set('Authorization', `Bearer ${currentAccessToken}`);
+      return fetch(clonedRequest.url, {
+        method: clonedRequest.method,
+        headers: clonedRequest.headers,
+        body: clonedRequest.body,
         credentials: 'include',
       });
     }
@@ -100,11 +104,12 @@ export async function apiCall<T>(
     throw apiError;
   }
 
-  if (!data) {
+  // Allow empty responses (e.g., 204 No Content)
+  if (!data && response.status !== 204) {
     throw new Error('No data returned from API');
   }
 
-  return data;
+  return data as T;
 }
 
 // Auth API calls

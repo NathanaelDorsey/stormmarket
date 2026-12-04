@@ -110,7 +110,7 @@ export function ProductDetailPage() {
               : `In Stock: ${productData.stockQuantity} available`}
           </div>
 
-          {productData.stockQuantity > 0 && productData.active ? (
+          {productData.stockQuantity > 0 && productData.isActive ? (
             <form onSubmit={handleAddToCart} style={{ marginBottom: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                 <label htmlFor="quantity" style={{ fontWeight: 500, marginBottom: 0 }}>
@@ -147,7 +147,7 @@ export function ProductDetailPage() {
               <dt style={{ color: 'var(--color-text-muted)' }}>SKU</dt>
               <dd style={{ margin: 0, fontFamily: 'monospace' }}>{productData.id}</dd>
               <dt style={{ color: 'var(--color-text-muted)' }}>Status</dt>
-              <dd style={{ margin: 0 }}>{productData.active ? 'Active' : 'Inactive'}</dd>
+              <dd style={{ margin: 0 }}>{productData.isActive ? 'Active' : 'Inactive'}</dd>
               <dt style={{ color: 'var(--color-text-muted)' }}>Categories</dt>
               <dd style={{ margin: 0 }}>
                 {productData.categories?.map((c) => c.name).join(', ') || 'None'}

@@ -30,12 +30,14 @@ public class ProductService {
     private final CartItemRepository cartItemRepository;
     private static final String PRODUCT_NOT_FOUND = "Product not found";
 
+    @Transactional(readOnly = true)
     public List<ProductResponse> getAllProducts() {
         return productRepository.findAll(ProductSpecification.isActive()).stream()
                 .map(productMapper::toResponse)
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<ProductResponse> getAllProductsForAdmin() {
         return productRepository.findAll().stream()
                 .map(productMapper::toResponse)
@@ -65,6 +67,7 @@ public class ProductService {
         return getProduct(id, true);
     }
 
+    @Transactional(readOnly = true)
     private ProductResponse getProduct(Long id, boolean includeInactive) {
         Product product = productRepository
                 .findById(id)
