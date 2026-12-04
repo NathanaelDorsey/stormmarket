@@ -32,6 +32,8 @@ spring:
     baseline-on-migrate: true
     validate-on-migrate: true
     out-of-order: false
+    locations: classpath:db/migration
+    seed-locations: classpath:db/seed
 
   # Common Security
   security:

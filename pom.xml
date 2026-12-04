@@ -221,13 +221,22 @@
                         </palantirJavaFormat>
                         <removeUnusedImports/>
                         </java>
-                        <skip>${spotless.skip}</skip>
                 </configuration>
                 <executions>
                     <execution>
+                        <id>spotless-check</id>
                         <goals>
                             <goal>check</goal>
                         </goals>
+                    </execution>
+                    <execution>
+                        <id>spotless-apply</id>
+                        <goals>
+                            <goal>apply</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${spotless.skip}</skip>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>
