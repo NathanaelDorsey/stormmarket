@@ -10,8 +10,23 @@ WORKDIR /app
 
 # Copy pom.xml first for dependency caching
 COPY pom.xml .
+
 # Retry Maven download with exponential backoff to handle rate limiting
-RUN for i in 1 2 3 4 5; do mvn dependency:go-offline -B && break || sleep $((2**i)); done
+# Uses POSIX sh compatible syntax (no pipefail, uses delay doubling)
+RUN set -eu && \
+    delay=2 && \
+    for attempt in 1 2 3 4 5; do \
+        if mvn dependency:go-offline -B; then \
+            break; \
+        elif [ $attempt -eq 5 ]; then \
+            echo "Maven dependency download failed after 5 attempts" >&2; \
+            exit 1; \
+        else \
+            echo "Maven dependency download failed (attempt $attempt/5), retrying in ${delay}s..." >&2; \
+            sleep $delay; \
+            delay=$((delay * 2)); \
+        fi; \
+    done
 
 # Copy source code and JWT keys (so they get packaged by Spring Boot plugin)
 COPY src ./src
@@ -19,7 +34,20 @@ COPY src/test/resources/jwt src/main/resources/jwt
 
 # Build with Spring Boot plugin (packages JWT keys in BOOT-INF/classes/jwt/)
 # Retry build with exponential backoff to handle transient network issues
-RUN for i in 1 2 3 4 5; do mvn clean package -DskipTests -B && break || sleep $((2**i)); done
+RUN set -eu && \
+    delay=2 && \
+    for attempt in 1 2 3 4 5; do \
+        if mvn clean package -DskipTests -B; then \
+            break; \
+        elif [ $attempt -eq 5 ]; then \
+            echo "Maven build failed after 5 attempts" >&2; \
+            exit 1; \
+        else \
+            echo "Maven build failed (attempt $attempt/5), retrying in ${delay}s..." >&2; \
+            sleep $delay; \
+            delay=$((delay * 2)); \
+        fi; \
+    done
 
 # =============================================================================
 # Stage 2: Create minimal runtime image
