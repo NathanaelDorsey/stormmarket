@@ -1,0 +1,77 @@
+package com.nathanaeldorsey.stormmarket.config;
+
+import org.flywaydb.core.Flyway;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+
+import javax.sql.DataSource;
+
+/**
+ * Flyway configuration with profile-specific migration control.
+ * <p>
+ * Production profile excludes the seed data migration (V99).
+ * Demo and local profiles include all migrations including seed data.
+ */
+@Configuration
+public class FlywayConfig {
+
+    @Value("${spring.flyway.locations:classpath:db/migration}")
+    private String[] locations;
+
+    @Value("${spring.flyway.baseline-on-migrate:true}")
+    private boolean baselineOnMigrate;
+
+    @Value("${spring.flyway.enabled:true}")
+    private boolean enabled;
+
+    /**
+     * Production Flyway bean - excludes seed migration (V99__seed_dev_data.sql)
+     */
+    @Bean
+    @Profile("prod")
+    public Flyway flywayProd(DataSource dataSource) {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations(locations)
+                .baselineOnMigrate(baselineOnMigrate)
+                // Exclude seed migration by pattern - only run V1 through V25
+                .ignoreMigrationPatterns("V99*")
+                .load();
+
+        if (enabled) {
+            flyway.migrate();
+        }
+        return flyway;
+    }
+
+    /**
+     * Non-production Flyway bean - includes all migrations including seed data
+     */
+    @Bean
+    @Profile("!prod")
+    public Flyway flywayNonProd(DataSource dataSource) {
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations(locations)
+                .baselineOnMigrate(baselineOnMigrate)
+                .load();
+
+        if (enabled) {
+            flyway.migrate();
+        }
+        return flyway;
+    }
+
+    /**
+     * Test profile - Flyway disabled (uses JPA create-drop)
+     * This bean won't be used due to flyway.enabled=false in application-test.yaml
+     */
+    @Bean
+    @Profile("test")
+    public Flyway flywayTest(DataSource dataSource) {
+        // Flyway disabled in test profile - returns unconfigured instance
+        return Flyway.configure().dataSource(dataSource).load();
+    }
+}
