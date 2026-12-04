@@ -1,11 +1,10 @@
 package com.nathanaeldorsey.stormmarket.auth;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
-
 import java.time.Instant;
 import java.util.UUID;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * Represents a stored refresh token for rotation and revocation.

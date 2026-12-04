@@ -6,23 +6,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.nathanaeldorsey.stormmarket.auth.AuthService;
 import com.nathanaeldorsey.stormmarket.common.exception.ResourceAlreadyExistsException;
 import com.nathanaeldorsey.stormmarket.user.UserRequest;
 import com.nathanaeldorsey.stormmarket.user.UserResponse;
 import com.nathanaeldorsey.stormmarket.user.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(webEnvironment = WebEnvironment.MOCK)
@@ -32,14 +29,14 @@ import org.springframework.test.web.servlet.MockMvc;
  * Tests for AuthController registration and login HTTP endpoints.
  * Covers valid/invalid registration, duplicate detection, and JWT login responses.
  */
-
 class AuthControllerTest {
 
     @DynamicPropertySource
     static void jwtProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.security.oauth2.resourceserver.jwt.public-key-location",
-                () -> "classpath:jwt/public-key.pem");
-        registry.add("spring.security.oauth2.resourceserver.jwt.private-key-location",
+        registry.add(
+                "spring.security.oauth2.resourceserver.jwt.public-key-location", () -> "classpath:jwt/public-key.pem");
+        registry.add(
+                "spring.security.oauth2.resourceserver.jwt.private-key-location",
                 () -> "classpath:jwt/private-key.pem");
     }
 

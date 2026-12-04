@@ -1,11 +1,9 @@
 package com.nathanaeldorsey.stormmarket.product;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Represents a discount coupon that can be applied to carts or orders.
@@ -53,7 +51,8 @@ public class Coupon {
     }
 
     public boolean isExpired() {
-        return expiresAt != null && java.time.LocalDateTime.now(java.time.ZoneId.of("UTC")).isAfter(expiresAt);
+        return expiresAt != null
+                && java.time.LocalDateTime.now(java.time.ZoneId.of("UTC")).isAfter(expiresAt);
     }
 
     public boolean isUsageLimitReached() {

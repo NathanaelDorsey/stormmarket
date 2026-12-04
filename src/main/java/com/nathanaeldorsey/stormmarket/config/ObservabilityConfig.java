@@ -6,6 +6,10 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.slf4j.MDC;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,11 +20,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
-
-import java.io.IOException;
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Observability configuration for structured logging, metrics, and distributed tracing.
@@ -52,13 +51,15 @@ public class ObservabilityConfig {
     public OncePerRequestFilter mdcFilter() {
         return new OncePerRequestFilter() {
             @Override
-            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-                    FilterChain filterChain) throws ServletException, IOException {
+            protected void doFilterInternal(
+                    HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+                    throws ServletException, IOException {
                 try {
                     // Generate or extract request ID (validated to prevent header injection)
                     String requestId = request.getHeader(REQUEST_ID_HEADER);
                     if (requestId == null || requestId.isBlank() || !isValidRequestId(requestId)) {
-                        requestId = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+                        requestId =
+                                UUID.randomUUID().toString().replace("-", "").substring(0, 16);
                     }
                     MDC.put(REQUEST_ID_MDC_KEY, requestId);
                     // Safe to set header as requestId is validated/generated
@@ -82,7 +83,8 @@ public class ObservabilityConfig {
                     }
 
                     // Extract user info from security context if authenticated
-                    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+                    Authentication authentication =
+                            SecurityContextHolder.getContext().getAuthentication();
                     if (authentication != null && authentication.isAuthenticated()) {
                         String username = authentication.getName();
                         if (username != null) {
@@ -107,8 +109,7 @@ public class ObservabilityConfig {
             }
 
             private boolean isValidRequestId(String requestId) {
-                return requestId.length() <= MAX_REQUEST_ID_LENGTH
-                        && requestId.matches(REQUEST_ID_PATTERN);
+                return requestId.length() <= MAX_REQUEST_ID_LENGTH && requestId.matches(REQUEST_ID_PATTERN);
             }
         };
     }
@@ -173,24 +174,46 @@ public class ObservabilityConfig {
                     .publishPercentiles(0.5, 0.9, 0.95, 0.99)
                     .register(registry);
 
-            this.activeUsers = io.micrometer.core.instrument.Gauge.builder("stormmarket.users.active",
-                    new java.util.concurrent.atomic.AtomicLong(0), java.util.concurrent.atomic.AtomicLong::get)
+            this.activeUsers = io.micrometer.core.instrument.Gauge.builder(
+                            "stormmarket.users.active",
+                            new java.util.concurrent.atomic.AtomicLong(0),
+                            java.util.concurrent.atomic.AtomicLong::get)
                     .description("Current number of active users")
                     .register(registry);
         }
 
-        public void incrementOrdersCreated() { ordersCreated.increment(); }
-        public void incrementOrdersFailed() { ordersFailed.increment(); }
-        public void incrementProductsCreated() { productsCreated.increment(); }
-        public void incrementProductsUpdated() { productsUpdated.increment(); }
-        public void incrementUsersRegistered() { usersRegistered.increment(); }
-        public void incrementAuthFailures() { authFailures.increment(); }
+        public void incrementOrdersCreated() {
+            ordersCreated.increment();
+        }
+
+        public void incrementOrdersFailed() {
+            ordersFailed.increment();
+        }
+
+        public void incrementProductsCreated() {
+            productsCreated.increment();
+        }
+
+        public void incrementProductsUpdated() {
+            productsUpdated.increment();
+        }
+
+        public void incrementUsersRegistered() {
+            usersRegistered.increment();
+        }
+
+        public void incrementAuthFailures() {
+            authFailures.increment();
+        }
+
         public io.micrometer.core.instrument.Timer.Sample startOrderProcessingTimer() {
             return io.micrometer.core.instrument.Timer.start();
         }
+
         public void recordOrderProcessingTime(io.micrometer.core.instrument.Timer.Sample sample) {
             sample.stop(orderProcessingTime);
         }
+
         public void setActiveUsers(long count) {
             // Gauge reads from the AtomicLong directly
         }

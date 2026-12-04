@@ -7,11 +7,7 @@ import java.util.List;
  * Result of a bulk product import operation. Contains the total number of rows
  * processed, how many succeeded, how many failed, and any row-level errors.
  */
-public record BulkImportResult(
-        int totalRows,
-        int succeeded,
-        int failed,
-        List<BulkImportError> errors) {
+public record BulkImportResult(int totalRows, int succeeded, int failed, List<BulkImportError> errors) {
 
     public BulkImportResult {
         errors = Collections.unmodifiableList(List.copyOf(errors));
@@ -24,6 +20,3 @@ public record BulkImportResult(
         return new BulkImportResult(totalRows, succeeded, failed, errors);
     }
 }
-
-
-

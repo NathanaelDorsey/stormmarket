@@ -3,18 +3,17 @@ package com.nathanaeldorsey.stormmarket.product;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.nathanaeldorsey.stormmarket.common.exception.InvalidFileException;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,16 +21,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.ObjectWriter;
 
 @ExtendWith(MockitoExtension.class)
 /**
  * Tests for ProductBulkService bulk import functionality.
  * Covers CSV/JSON parsing, validation, and import results.
  */
-
 class ProductBulkServiceTest {
 
     @Mock
@@ -89,8 +85,7 @@ class ProductBulkServiceTest {
     void importFromCsvRejectsNonCsvFile() {
         MultipartFile file = new MockMultipartFile("file", "products.txt", "text/plain", "name,price\n".getBytes());
 
-        InvalidFileException ex = assertThrows(InvalidFileException.class,
-                () -> bulkService.importFromCsv(file));
+        InvalidFileException ex = assertThrows(InvalidFileException.class, () -> bulkService.importFromCsv(file));
         assertTrue(ex.getMessage().contains(".csv"));
     }
 
@@ -98,8 +93,7 @@ class ProductBulkServiceTest {
     void importFromCsvRejectsEmptyFile() {
         MultipartFile file = new MockMultipartFile("file", "products.csv", "text/csv", new byte[0]);
 
-        InvalidFileException ex = assertThrows(InvalidFileException.class,
-                () -> bulkService.importFromCsv(file));
+        InvalidFileException ex = assertThrows(InvalidFileException.class, () -> bulkService.importFromCsv(file));
         assertTrue(ex.getMessage().contains("not be empty"));
     }
 
@@ -109,8 +103,7 @@ class ProductBulkServiceTest {
         when(file.isEmpty()).thenReturn(false);
         when(file.getSize()).thenReturn(2L * 1024 * 1024 + 1);
 
-        InvalidFileException ex = assertThrows(InvalidFileException.class,
-                () -> bulkService.importFromCsv(file));
+        InvalidFileException ex = assertThrows(InvalidFileException.class, () -> bulkService.importFromCsv(file));
         assertTrue(ex.getMessage().contains("2 MB"));
     }
 
@@ -143,10 +136,12 @@ class ProductBulkServiceTest {
         MultipartFile file = new MockMultipartFile("file", "products.json", "application/json", json.getBytes());
         when(productService.createProduct(any(ProductRequest.class))).thenReturn(new ProductResponse());
         // Valid request has name, price, stockQuantity
-        when(validator.validate(argThat((ProductRequest r) -> r != null && r.getName() != null && r.getPrice() != null)))
+        when(validator.validate(
+                        argThat((ProductRequest r) -> r != null && r.getName() != null && r.getPrice() != null)))
                 .thenReturn(Set.of());
         // Invalid request (empty object) fails validation
-        when(validator.validate(argThat((ProductRequest r) -> r == null || r.getName() == null || r.getPrice() == null)))
+        when(validator.validate(
+                        argThat((ProductRequest r) -> r == null || r.getName() == null || r.getPrice() == null)))
                 .thenReturn(Set.of(violation));
 
         BulkImportResult result = bulkService.importFromJson(file);
@@ -163,8 +158,7 @@ class ProductBulkServiceTest {
     void importFromJsonRejectsNonJsonFile() {
         MultipartFile file = new MockMultipartFile("file", "products.csv", "text/csv", "{}".getBytes());
 
-        InvalidFileException ex = assertThrows(InvalidFileException.class,
-                () -> bulkService.importFromJson(file));
+        InvalidFileException ex = assertThrows(InvalidFileException.class, () -> bulkService.importFromJson(file));
         assertTrue(ex.getMessage().contains(".json"));
     }
 

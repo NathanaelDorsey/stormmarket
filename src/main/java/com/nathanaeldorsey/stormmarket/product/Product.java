@@ -12,8 +12,8 @@ import lombok.Setter;
 @Entity
 @Table(name = "products")
 @Getter
-    @Setter
-    @NoArgsConstructor
+@Setter
+@NoArgsConstructor
 /**
  * Represents a product in the catalog. Holds name, description, price, stock quantity,
  * active flag, image URL, and a many-to-many set of categories.

@@ -24,8 +24,8 @@ public class CategoryService {
     }
 
     public CategoryResponse getCategoryById(Long id) {
-        Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(CATEGORY_NOT_FOUND));
+        Category category =
+                categoryRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(CATEGORY_NOT_FOUND));
 
         return categoryMapper.toResponse(category);
     }
@@ -41,8 +41,8 @@ public class CategoryService {
     }
 
     public CategoryResponse updateCategory(Long id, CategoryRequest request) {
-        Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(CATEGORY_NOT_FOUND));
+        Category category =
+                categoryRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(CATEGORY_NOT_FOUND));
 
         updateCategoryFields(category, request);
 
@@ -52,8 +52,8 @@ public class CategoryService {
     }
 
     public void deleteCategory(Long id) {
-        Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(CATEGORY_NOT_FOUND));
+        Category category =
+                categoryRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(CATEGORY_NOT_FOUND));
         for (Product product : category.getProducts()) {
             product.removeCategory(category);
         }

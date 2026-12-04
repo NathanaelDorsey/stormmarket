@@ -3,9 +3,9 @@ package com.nathanaeldorsey.stormmarket.payment;
 import com.nathanaeldorsey.stormmarket.order.OrderRepository;
 import com.nathanaeldorsey.stormmarket.user.User;
 import com.nathanaeldorsey.stormmarket.user.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -33,7 +33,8 @@ public class PaymentController {
 
     private User getCurrentUser(Authentication authentication) {
         String username = authentication.getName();
-        return userRepository.findByUsername(username)
+        return userRepository
+                .findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
     }
 
@@ -80,7 +81,8 @@ public class PaymentController {
      * @return the updated payment response
      */
     @PostMapping("/{intentId}/authorize")
-    public ResponseEntity<PaymentResponse> authorizePayment(@PathVariable String intentId, Authentication authentication) {
+    public ResponseEntity<PaymentResponse> authorizePayment(
+            @PathVariable String intentId, Authentication authentication) {
         User user = getCurrentUser(authentication);
         Payment payment = paymentService.authorizePayment(intentId, user.getId());
         return ResponseEntity.ok(toResponse(payment));
@@ -94,7 +96,8 @@ public class PaymentController {
      * @return the updated payment response
      */
     @PostMapping("/{intentId}/capture")
-    public ResponseEntity<PaymentResponse> capturePayment(@PathVariable String intentId, Authentication authentication) {
+    public ResponseEntity<PaymentResponse> capturePayment(
+            @PathVariable String intentId, Authentication authentication) {
         User user = getCurrentUser(authentication);
         Payment payment = paymentService.capturePayment(intentId, user.getId());
         return ResponseEntity.ok(toResponse(payment));
@@ -136,7 +139,8 @@ public class PaymentController {
      * @return the payment response
      */
     @GetMapping("/order/{orderId}")
-    public ResponseEntity<PaymentResponse> getPaymentByOrderId(@PathVariable Long orderId, Authentication authentication) {
+    public ResponseEntity<PaymentResponse> getPaymentByOrderId(
+            @PathVariable Long orderId, Authentication authentication) {
         User user = getCurrentUser(authentication);
         checkOrderOwnership(orderId, user);
         Payment payment = paymentService.getPaymentByOrderId(orderId);

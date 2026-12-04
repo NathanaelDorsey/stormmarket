@@ -25,7 +25,6 @@ import org.springframework.data.jpa.domain.Specification;
  * Covers product retrieval, search, creation, updates, activation/deactivation,
  * category management, deletion, and stock validation.
  */
-
 class ProductServiceTest {
 
     @Mock

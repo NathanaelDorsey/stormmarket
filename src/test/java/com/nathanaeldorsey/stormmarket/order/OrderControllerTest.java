@@ -1,13 +1,11 @@
 package com.nathanaeldorsey.stormmarket.order;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,8 +22,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -46,7 +42,6 @@ import org.springframework.test.web.servlet.MockMvc;
  * Tests for OrderController HTTP endpoints.
  * Covers order creation, history, details, and admin status updates.
  */
-
 class OrderControllerTest {
 
     @Autowired
@@ -76,9 +71,7 @@ class OrderControllerTest {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         when(orderService.placeOrder(eq(1L), isNull(CheckoutRequest.class))).thenReturn(response);
 
-        mockMvc.perform(post("/v1/orders")
-                        .principal(createAuth("testuser"))
-                        .contentType(MediaType.APPLICATION_JSON))
+        mockMvc.perform(post("/v1/orders").principal(createAuth("testuser")).contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isCreated())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value(100L))
@@ -94,10 +87,10 @@ class OrderControllerTest {
 
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         doThrow(new IllegalStateException("Cannot checkout with an empty cart"))
-                .when(orderService).placeOrder(eq(1L), isNull());
+                .when(orderService)
+                .placeOrder(eq(1L), isNull());
 
-        mockMvc.perform(post("/v1/orders")
-                        .principal(createAuth("testuser")))
+        mockMvc.perform(post("/v1/orders").principal(createAuth("testuser")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Cannot checkout with an empty cart"));
     }
@@ -110,10 +103,10 @@ class OrderControllerTest {
 
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         doThrow(new IllegalStateException("Insufficient stock for product: Test Product"))
-                .when(orderService).placeOrder(eq(1L), isNull());
+                .when(orderService)
+                .placeOrder(eq(1L), isNull());
 
-        mockMvc.perform(post("/v1/orders")
-                        .principal(createAuth("testuser")))
+        mockMvc.perform(post("/v1/orders").principal(createAuth("testuser")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Insufficient stock for product: Test Product"));
     }
@@ -137,8 +130,7 @@ class OrderControllerTest {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         when(orderService.getOrderHistory(1L)).thenReturn(List.of(order1, order2));
 
-        mockMvc.perform(get("/v1/orders")
-                        .principal(createAuth("testuser")))
+        mockMvc.perform(get("/v1/orders").principal(createAuth("testuser")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(100L))
                 .andExpect(jsonPath("$[1].id").value(101L));
@@ -158,8 +150,7 @@ class OrderControllerTest {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         when(orderService.getOrderDetails(1L, 100L)).thenReturn(response);
 
-        mockMvc.perform(get("/v1/orders/100")
-                        .principal(createAuth("testuser")))
+        mockMvc.perform(get("/v1/orders/100").principal(createAuth("testuser")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(100L))
                 .andExpect(jsonPath("$.total").value(29.99));
@@ -173,10 +164,10 @@ class OrderControllerTest {
 
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         doThrow(new ResourceNotFoundException("Order not found"))
-                .when(orderService).getOrderDetails(1L, 999L);
+                .when(orderService)
+                .getOrderDetails(1L, 999L);
 
-        mockMvc.perform(get("/v1/orders/999")
-                        .principal(createAuth("testuser")))
+        mockMvc.perform(get("/v1/orders/999").principal(createAuth("testuser")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Order not found"));
@@ -190,17 +181,16 @@ class OrderControllerTest {
 
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         doThrow(new ResourceNotFoundException("Order not found"))
-                .when(orderService).getOrderDetails(1L, 100L);
+                .when(orderService)
+                .getOrderDetails(1L, 100L);
 
-        mockMvc.perform(get("/v1/orders/100")
-                        .principal(createAuth("testuser")))
+        mockMvc.perform(get("/v1/orders/100").principal(createAuth("testuser")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test
     void unauthenticatedUserReturns401() throws Exception {
-        mockMvc.perform(get("/v1/orders"))
-                .andExpect(status().is5xxServerError());
+        mockMvc.perform(get("/v1/orders")).andExpect(status().is5xxServerError());
     }
 }

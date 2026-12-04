@@ -1,6 +1,5 @@
 package com.nathanaeldorsey.stormmarket.admin;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -8,11 +7,9 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.nathanaeldorsey.stormmarket.common.exception.ResourceNotFoundException;
 import com.nathanaeldorsey.stormmarket.user.Role;
 import com.nathanaeldorsey.stormmarket.user.User;
 import com.nathanaeldorsey.stormmarket.user.UserRepository;
@@ -41,7 +38,6 @@ import org.springframework.test.web.servlet.MockMvc;
  * Tests for AdminController admin user management endpoints.
  * Covers role updates, activation/deactivation, and user listing.
  */
-
 class AdminControllerTest {
 
     @Autowired
@@ -140,8 +136,7 @@ class AdminControllerTest {
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
         when(adminService.getAllUsers()).thenReturn(List.of(user1, user2));
 
-        mockMvc.perform(get("/v1/admin/users")
-                        .principal(createAuth("admin")))
+        mockMvc.perform(get("/v1/admin/users").principal(createAuth("admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].username").value("admin"))
                 .andExpect(jsonPath("$[1].username").value("user"));
@@ -164,8 +159,7 @@ class AdminControllerTest {
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
         when(adminService.getUserById(2L)).thenReturn(response);
 
-        mockMvc.perform(get("/v1/admin/users/2")
-                        .principal(createAuth("admin")))
+        mockMvc.perform(get("/v1/admin/users/2").principal(createAuth("admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("target"))
                 .andExpect(jsonPath("$.role").value("USER"));
@@ -180,7 +174,8 @@ class AdminControllerTest {
 
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
         doThrow(new IllegalStateException("Administrators cannot remove their own admin role"))
-                .when(adminService).updateUserRole(eq(1L), eq(Role.USER), eq(1L));
+                .when(adminService)
+                .updateUserRole(eq(1L), eq(Role.USER), eq(1L));
 
         mockMvc.perform(put("/v1/admin/users/1/role")
                         .principal(createAuth("admin"))
@@ -203,7 +198,8 @@ class AdminControllerTest {
 
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
         doThrow(new IllegalStateException("You cannot deactivate your own account"))
-                .when(adminService).setUserActive(eq(1L), eq(false), eq(1L));
+                .when(adminService)
+                .setUserActive(eq(1L), eq(false), eq(1L));
 
         mockMvc.perform(patch("/v1/admin/users/1/active")
                         .principal(createAuth("admin"))

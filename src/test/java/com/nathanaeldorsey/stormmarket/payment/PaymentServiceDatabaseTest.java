@@ -16,13 +16,13 @@ import com.nathanaeldorsey.stormmarket.user.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Stream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -128,8 +128,8 @@ class PaymentServiceDatabaseTest {
     }
 
     /* ========================================================================
-       Stock cleanup on capture
-       ======================================================================== */
+    Stock cleanup on capture
+    ======================================================================== */
 
     @Test
     void capturePaymentDeductsProductStockFromDatabase() {
@@ -154,8 +154,8 @@ class PaymentServiceDatabaseTest {
     }
 
     /* ========================================================================
-       Stock cleanup on refund
-       ======================================================================== */
+    Stock cleanup on refund
+    ======================================================================== */
 
     @Test
     void refundPaymentRestoresProductStockToDatabase() {
@@ -188,8 +188,8 @@ class PaymentServiceDatabaseTest {
     }
 
     /* ========================================================================
-       Database-backed locking: concurrent access is serialized
-       ======================================================================== */
+    Database-backed locking: concurrent access is serialized
+    ======================================================================== */
 
     @Test
     void concurrentRefundCallsAreSerializedByPessimisticLock() throws Exception {
@@ -229,7 +229,9 @@ class PaymentServiceDatabaseTest {
         boolean completed = doneLatch.await(10, TimeUnit.SECONDS);
         executor.shutdownNow();
 
-        assertThat(completed).as("Concurrent refund calls did not complete within timeout").isTrue();
+        assertThat(completed)
+                .as("Concurrent refund calls did not complete within timeout")
+                .isTrue();
 
         // Exactly one should succeed (the one that acquired the lock first),
         // the other should fail because the payment is already REFUNDED.
@@ -238,7 +240,8 @@ class PaymentServiceDatabaseTest {
         List<Throwable> errors = Stream.of(firstError.get(), secondError.get())
                 .filter(Objects::nonNull)
                 .toList();
-        assertThat(errors).filteredOn(t -> t != null)
+        assertThat(errors)
+                .filteredOn(t -> t != null)
                 .allMatch(t -> t instanceof IllegalStateException
                         && t.getMessage().contains("Cannot refund payment in state"));
 
@@ -251,8 +254,8 @@ class PaymentServiceDatabaseTest {
     }
 
     /* ========================================================================
-       SHIPPED/DELIVERED orders cannot be refunded (database-backed)
-       ======================================================================== */
+    SHIPPED/DELIVERED orders cannot be refunded (database-backed)
+    ======================================================================== */
 
     @Test
     void refundPaymentRejectsShippedOrderFromDatabase() {

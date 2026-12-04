@@ -20,7 +20,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * Tests for AdminService administrative user management logic.
  * Covers role changes, activation/deactivation, and admin protection rules.
  */
-
 class AdminServiceTest {
 
     @Mock

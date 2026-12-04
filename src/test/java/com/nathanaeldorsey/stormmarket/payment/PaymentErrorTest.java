@@ -1,10 +1,10 @@
 package com.nathanaeldorsey.stormmarket.payment;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.nathanaeldorsey.stormmarket.common.exception.DomainError;
 import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 class PaymentErrorTest {
 
@@ -24,7 +24,8 @@ class PaymentErrorTest {
         assertThat(PaymentError.INVALID_STATE_TRANSITION.getMessage()).isEqualTo("Invalid payment state transition");
         assertThat(PaymentError.PAYMENT_NOT_FOUND.getMessage()).isEqualTo("Payment not found");
         assertThat(PaymentError.ORDER_NOT_PENDING.getMessage()).isEqualTo("Order is not in a pending state");
-        assertThat(PaymentError.CANNOT_REFUND_SHIPPED.getMessage()).isEqualTo("Cannot refund shipped or delivered order without return authorization");
+        assertThat(PaymentError.CANNOT_REFUND_SHIPPED.getMessage())
+                .isEqualTo("Cannot refund shipped or delivered order without return authorization");
         assertThat(PaymentError.PAYMENT_ALREADY_CAPTURED.getMessage()).isEqualTo("Payment already captured");
         assertThat(PaymentError.PAYMENT_ALREADY_REFUNDED.getMessage()).isEqualTo("Payment already refunded");
     }

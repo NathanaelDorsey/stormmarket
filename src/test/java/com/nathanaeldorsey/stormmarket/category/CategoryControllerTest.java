@@ -18,9 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -38,7 +35,6 @@ import org.springframework.test.web.servlet.MockMvc;
  * Tests for CategoryController HTTP endpoints.
  * Covers CRUD, authorization, and validation errors.
  */
-
 class CategoryControllerTest {
 
     @Autowired
@@ -121,8 +117,7 @@ class CategoryControllerTest {
 
     @Test
     void getCategoryByIdWhenNotFoundReturns404() throws Exception {
-        when(categoryService.getCategoryById(999L))
-                .thenThrow(new ResourceNotFoundException("Category not found"));
+        when(categoryService.getCategoryById(999L)).thenThrow(new ResourceNotFoundException("Category not found"));
 
         mockMvc.perform(get("/v1/categories/999"))
                 .andExpect(status().isNotFound())
@@ -170,14 +165,14 @@ class CategoryControllerTest {
 
     @Test
     void deleteCategoryReturnsNoContent() throws Exception {
-        mockMvc.perform(delete("/v1/categories/1"))
-                .andExpect(status().isOk());
+        mockMvc.perform(delete("/v1/categories/1")).andExpect(status().isOk());
     }
 
     @Test
     void deleteCategoryWhenNotFoundReturns404() throws Exception {
         doThrow(new ResourceNotFoundException("Category not found"))
-                .when(categoryService).deleteCategory(999L);
+                .when(categoryService)
+                .deleteCategory(999L);
 
         mockMvc.perform(delete("/v1/categories/999"))
                 .andExpect(status().isNotFound())

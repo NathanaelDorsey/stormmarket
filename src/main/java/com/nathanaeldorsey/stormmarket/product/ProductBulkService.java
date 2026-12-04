@@ -1,8 +1,6 @@
 package com.nathanaeldorsey.stormmarket.product;
 
 import com.nathanaeldorsey.stormmarket.common.exception.InvalidFileException;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.io.BufferedReader;
@@ -20,13 +18,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.csv.CSVRecord;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Service for bulk product import and export operations.
@@ -65,12 +64,13 @@ public class ProductBulkService {
         int totalRows = 0;
         int succeeded = 0;
 
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
-             CSVParser parser = CSVFormat.DEFAULT.builder()
-                     .setIgnoreSurroundingSpaces(true)
-                     .build()
-                     .parse(reader)) {
+        try (BufferedReader reader =
+                        new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
+                CSVParser parser = CSVFormat.DEFAULT
+                        .builder()
+                        .setIgnoreSurroundingSpaces(true)
+                        .build()
+                        .parse(reader)) {
 
             // Read header from file
             if (!parser.iterator().hasNext()) {
@@ -171,9 +171,19 @@ public class ProductBulkService {
     public byte[] exportToCsv() {
         List<ProductResponse> products = productService.getAllProductsForAdmin();
         try (StringWriter writer = new StringWriter();
-             CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder()
-                     .setHeader("name", "description", "price", "stockQuantity", "imageUrl", "categoryIds", "active")
-                     .build())) {
+                CSVPrinter printer = new CSVPrinter(
+                        writer,
+                        CSVFormat.DEFAULT
+                                .builder()
+                                .setHeader(
+                                        "name",
+                                        "description",
+                                        "price",
+                                        "stockQuantity",
+                                        "imageUrl",
+                                        "categoryIds",
+                                        "active")
+                                .build())) {
             for (ProductResponse product : products) {
                 printer.printRecord(
                         sanitizeForCsv(product.getName()),
@@ -199,9 +209,7 @@ public class ProductBulkService {
         if (categoryIds == null || categoryIds.isEmpty()) {
             return "";
         }
-        return categoryIds.stream()
-                .map(String::valueOf)
-                .collect(Collectors.joining(","));
+        return categoryIds.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 
     /**
@@ -228,7 +236,7 @@ public class ProductBulkService {
         for (int i = 0; i < headers.size() && i < record.size(); i++) {
             columnMap.put(headers.get(i), record.get(i));
         }
-        
+
         request.setName(columnMap.get("name"));
         request.setDescription(columnMap.get("description"));
         request.setPrice(parseBigDecimal(columnMap.get("price"), "price"));
@@ -253,7 +261,8 @@ public class ProductBulkService {
             } else if ("false".equals(normalized)) {
                 request.setActive(false);
             } else {
-                throw new IllegalArgumentException("Invalid active value: '" + activeStr + "' (must be 'true' or 'false')");
+                throw new IllegalArgumentException(
+                        "Invalid active value: '" + activeStr + "' (must be 'true' or 'false')");
             }
         }
         return request;
@@ -309,8 +318,8 @@ public class ProductBulkService {
             throw new InvalidFileException("File exceeds maximum size of 2 MB");
         }
         String filename = file.getOriginalFilename();
-        boolean validExtension = filename != null
-                && filename.toLowerCase(Locale.ROOT).endsWith("." + expectedExtension);
+        boolean validExtension =
+                filename != null && filename.toLowerCase(Locale.ROOT).endsWith("." + expectedExtension);
         if (!validExtension) {
             throw new InvalidFileException("Invalid file type. Only ." + expectedExtension + " files are accepted");
         }

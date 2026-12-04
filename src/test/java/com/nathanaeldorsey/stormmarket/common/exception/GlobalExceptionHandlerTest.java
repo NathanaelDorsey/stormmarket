@@ -14,7 +14,6 @@ import org.springframework.http.ResponseEntity;
  * Tests for GlobalExceptionHandler error responses.
  * Covers consistent error schema, HTTP status codes, and validation field errors.
  */
-
 class GlobalExceptionHandlerTest {
 
     private GlobalExceptionHandler exceptionHandler;

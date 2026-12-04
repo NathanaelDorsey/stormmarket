@@ -41,15 +41,34 @@ The following categories apply to this project. When adding new code, ensure app
 Storm Market - Java/Spring Boot e-commerce backend platform for online marketplace transactions
 Stack: Java 25, Spring Boot 4.1.1, Maven, MySQL, H2 test database
 
+## § Environment Profiles
+
+| Profile | Database | Seed Data | Use Case | Activation |
+|---------|----------|-----------|----------|------------|
+| `local` (default) | `stormmarket_local` | ✅ V27 | Daily development | `./mvnw spring-boot:run` |
+| `demo` | `stormmarket_demo` | ✅ V27 | Demos, QA, stakeholders | `-Dspring.profiles.active=demo` |
+| `prod` / `production` | `stormmarket` | ❌ Never | Live customer data | `-Dspring.profiles.active=prod` |
+| `test` | H2 (in-memory) | Via API | CI / automated tests | `-Dspring.profiles.active=test` |
+
+- **Seed isolation:** V27__seed_dev_data.sql runs in `local` and `demo` only. Excluded in `prod`/`production` via `FlywayConfig.ignoreMigrationPatterns("V27*")`.
+- **Separate databases:** Each profile uses its own MySQL database. Docker Compose provides `mysql-local` (3306) and `mysql-demo` (3307).
+- **Test profile:** Uses H2 in-memory, Flyway disabled, JPA create-drop.
+
 ## § Commands
 
 | Action | Command |
 |--------|---------|
-| Run    | `./mvnw spring-boot:run` |
-| Test   | `./mvnw test` |
-| Build  | `./mvnw verify` |
-| Lint   | `./mvnw spotcheck` |
+| Run (local) | `./mvnw spring-boot:run` |
+| Run (demo) | `./mvnw spring-boot:run -Dspring.profiles.active=demo` |
+| Run (prod) | `./mvnw spring-boot:run -Dspring.profiles.active=prod` |
+| Test | `./mvnw test` |
+| Test (MySQL) | `./mvnw test -Drun.mysql.integration=true` |
+| Build | `./mvnw verify` |
 | Preflight | `./mvnw verify` |
+| Format (explicit) | `./mvnw spotless:apply -Dspotless.skip=false` |
+| Format check (CI) | `./mvnw spotless:check` |
+| Start databases | `docker-compose up -d` |
+| Seed database | `./scripts/seed-database.sh [local\|demo]` |
 
 ## § Architecture
 
@@ -65,6 +84,15 @@ Layered backend organized by feature (package-per-domain) under `com.nathanaeldo
 - Argon2 password encoding
 - CSRF disabled per design; permitList for auth/catalog read routes
 - File storage configurable between local (`uploads/products`) and S3 via `STORMMARKET_FILE_STORAGE_TYPE`
+- **Result<T,E> pattern:** Sealed interface with `Ok<T,E>` / `Err<T,E>` for explicit error handling. 32 static singleton error constants. `ResultHttpMapper` maps to HTTP status codes.
+- **Flyway seed exclusion:** `FlywayConfig` creates profile-specific beans — `@Profile({"prod","production"})` ignores V27*, `@Profile("!prod & !production")` includes all.
+
+## § Formatting & Linting
+
+- **Default:** `./mvnw spotless:apply` is skipped (property `spotless.skip=true`)
+- **Explicit apply:** `./mvnw spotless:apply -Dspotless.skip=false` — fixes formatting, removes unused imports
+- **CI check:** `./mvnw spotless:check` — always runs, validates formatting
+- **Formatter:** Palantir Java Format 2.102.0, `removeUnusedImports` enabled
 
 ## § Never
 
@@ -72,6 +100,7 @@ Layered backend organized by feature (package-per-domain) under `com.nathanaeldo
 - Never proceed on red Preflight or red CI — invoke `quick-fix` or `fix-bug` first
 - Never commit secrets or force-push to shared branches
 - Never bypass `@Valid` validation or authentication checks
+- Never run seed migration in production (`./scripts/seed-database.sh prod` blocked)
 
 ## § Agent Rules
 

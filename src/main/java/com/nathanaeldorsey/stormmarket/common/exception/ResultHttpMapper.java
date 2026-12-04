@@ -5,14 +5,13 @@ import com.nathanaeldorsey.stormmarket.order.OrderError;
 import com.nathanaeldorsey.stormmarket.payment.PaymentError;
 import com.nathanaeldorsey.stormmarket.product.StockError;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 /**
  * Maps Result<T, E> to HTTP responses with appropriate status codes and ApiErrorResponse bodies.
@@ -96,8 +95,7 @@ public class ResultHttpMapper {
         if (error == CartError.INVALID_QUANTITY) {
             return HttpStatus.BAD_REQUEST;
         }
-        if (error == CartError.INSUFFICIENT_STOCK
-                || error == CartError.CART_FULL) {
+        if (error == CartError.INSUFFICIENT_STOCK || error == CartError.CART_FULL) {
             return HttpStatus.CONFLICT;
         }
         if (error == CartError.CART_NOT_FOUND
@@ -126,8 +124,7 @@ public class ResultHttpMapper {
                 || error == OrderError.INSUFFICIENT_STOCK) {
             return HttpStatus.CONFLICT;
         }
-        if (error == OrderError.ORDER_NOT_FOUND
-                || error == OrderError.PRODUCT_INACTIVE) {
+        if (error == OrderError.ORDER_NOT_FOUND || error == OrderError.PRODUCT_INACTIVE) {
             return HttpStatus.NOT_FOUND;
         }
         if (error == OrderError.COUPON_INVALID
@@ -147,8 +144,7 @@ public class ResultHttpMapper {
                 || error == PaymentError.PAYMENT_ALREADY_REFUNDED) {
             return HttpStatus.CONFLICT;
         }
-        if (error == PaymentError.PAYMENT_NOT_FOUND
-                || error == PaymentError.ORDER_NOT_PENDING) {
+        if (error == PaymentError.PAYMENT_NOT_FOUND || error == PaymentError.ORDER_NOT_PENDING) {
             return HttpStatus.NOT_FOUND;
         }
         if (error == PaymentError.CANNOT_REFUND_SHIPPED) {
@@ -163,12 +159,10 @@ public class ResultHttpMapper {
                 || error == StockError.RESERVATION_FAILED) {
             return HttpStatus.CONFLICT;
         }
-        if (error == StockError.PRODUCT_NOT_FOUND
-                || error == StockError.PRODUCT_INACTIVE) {
+        if (error == StockError.PRODUCT_NOT_FOUND || error == StockError.PRODUCT_INACTIVE) {
             return HttpStatus.NOT_FOUND;
         }
-        if (error == StockError.RESERVATION_FAILED
-                || error == StockError.RELEASE_FAILED) {
+        if (error == StockError.RESERVATION_FAILED || error == StockError.RELEASE_FAILED) {
             return HttpStatus.CONFLICT;
         }
         return HttpStatus.INTERNAL_SERVER_ERROR;
@@ -176,11 +170,6 @@ public class ResultHttpMapper {
 
     private ApiErrorResponse buildErrorResponse(HttpStatus status, String message, String path) {
         return new ApiErrorResponse(
-                LocalDateTime.now(ZoneId.of("UTC")),
-                status.value(),
-                status.getReasonPhrase(),
-                message,
-                path,
-                null);
+                LocalDateTime.now(ZoneId.of("UTC")), status.value(), status.getReasonPhrase(), message, path, null);
     }
 }

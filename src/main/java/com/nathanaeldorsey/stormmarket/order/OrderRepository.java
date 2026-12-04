@@ -70,7 +70,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.status = :status AND o.createdAt < :cutoff")
-    List<Order> findByStatusAndCreatedAtBeforeWithLock(@Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff);
+    List<Order> findByStatusAndCreatedAtBeforeWithLock(
+            @Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff);
 
     /**
      * Finds an order by ID with pessimistic write lock.

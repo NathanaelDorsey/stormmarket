@@ -38,7 +38,6 @@ import org.springframework.test.web.servlet.MockMvc;
  * Tests for ProductController HTTP endpoints.
  * Covers CRUD, search/filter, pagination, admin authorization, and stock management.
  */
-
 class ProductControllerTest {
 
     @Autowired

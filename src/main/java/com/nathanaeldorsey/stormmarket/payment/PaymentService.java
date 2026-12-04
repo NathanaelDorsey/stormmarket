@@ -4,14 +4,12 @@ import com.nathanaeldorsey.stormmarket.common.exception.ResourceNotFoundExceptio
 import com.nathanaeldorsey.stormmarket.order.Order;
 import com.nathanaeldorsey.stormmarket.order.OrderRepository;
 import com.nathanaeldorsey.stormmarket.order.OrderResponse;
-import com.nathanaeldorsey.stormmarket.order.OrderStatus;
 import com.nathanaeldorsey.stormmarket.order.OrderService;
+import com.nathanaeldorsey.stormmarket.order.OrderStatus;
 import com.nathanaeldorsey.stormmarket.product.Coupon;
 import com.nathanaeldorsey.stormmarket.product.CouponRepository;
 import com.nathanaeldorsey.stormmarket.product.CouponService;
 import com.nathanaeldorsey.stormmarket.product.ProductRepository;
-import java.math.BigDecimal;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -60,8 +58,8 @@ public class PaymentService {
      */
     @Transactional
     public String createPaymentIntent(Long orderId) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        Order order =
+                orderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
         if (paymentRepository.findByOrderId(orderId).isPresent()) {
             throw new IllegalStateException("Payment already exists for order: " + orderId);
@@ -93,7 +91,8 @@ public class PaymentService {
     @Transactional
     public Payment authorizePayment(String intentId, Long userId) {
         // Use pessimistic lock to prevent concurrent operations
-        Payment payment = paymentRepository.findByIntentIdWithLock(intentId)
+        Payment payment = paymentRepository
+                .findByIntentIdWithLock(intentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
 
         if (!payment.getOrder().getUser().getId().equals(userId)) {
@@ -122,13 +121,15 @@ public class PaymentService {
     @Transactional
     public Payment capturePayment(String intentId, Long userId) {
         // Use pessimistic lock to prevent concurrent capture/refund
-        Payment payment = paymentRepository.findByIntentIdWithLock(intentId)
+        Payment payment = paymentRepository
+                .findByIntentIdWithLock(intentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
 
         // Lock the order row before reading any state to prevent race conditions
         // with concurrent shipping/cancellation. Lock first, then check ownership
         // and status on the locked order instance.
-        Order order = orderRepository.findByIdWithLock(payment.getOrderId())
+        Order order = orderRepository
+                .findByIdWithLock(payment.getOrderId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
         if (!order.getUser().getId().equals(userId)) {
@@ -148,7 +149,8 @@ public class PaymentService {
         paymentRepository.save(payment);
 
         // Deduct stock and confirm the order
-        OrderResponse completedOrder = orderService.completeOrderWithPayment(payment.getOrder().getId());
+        OrderResponse completedOrder =
+                orderService.completeOrderWithPayment(payment.getOrder().getId());
 
         // Increment coupon usage count if this order used a coupon
         if (completedOrder != null && completedOrder.getCouponCode() != null) {
@@ -169,13 +171,15 @@ public class PaymentService {
     @Transactional
     public Payment refundPayment(String intentId, Long userId) {
         // Use pessimistic lock to prevent concurrent capture/refund
-        Payment payment = paymentRepository.findByIntentIdWithLock(intentId)
+        Payment payment = paymentRepository
+                .findByIntentIdWithLock(intentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
 
         // Lock the order row before reading any state to prevent race conditions
         // with concurrent shipping/cancellation. Lock first, then check ownership
         // and status on the locked order instance.
-        Order order = orderRepository.findByIdWithLock(payment.getOrderId())
+        Order order = orderRepository
+                .findByIdWithLock(payment.getOrderId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
         if (!order.getUser().getId().equals(userId)) {
@@ -184,7 +188,8 @@ public class PaymentService {
 
         // Check order state - only CAPTURED orders that are not DELIVERED/SHIPPED can be refunded
         if (order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.SHIPPED) {
-            throw new IllegalStateException("Cannot refund " + order.getStatus() + " order without return authorization");
+            throw new IllegalStateException(
+                    "Cannot refund " + order.getStatus() + " order without return authorization");
         }
 
         if (payment.getStatus() != PaymentStatus.CAPTURED) {
@@ -227,15 +232,15 @@ public class PaymentService {
     @Transactional
     public Payment failPayment(String intentId, Long userId) {
         // Use pessimistic lock to prevent concurrent operations
-        Payment payment = paymentRepository.findByIntentIdWithLock(intentId)
+        Payment payment = paymentRepository
+                .findByIntentIdWithLock(intentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
 
         if (!payment.getOrder().getUser().getId().equals(userId)) {
             throw new IllegalArgumentException("Payment not found or access denied");
         }
 
-        if (payment.getStatus() == PaymentStatus.CAPTURED
-                || payment.getStatus() == PaymentStatus.REFUNDED) {
+        if (payment.getStatus() == PaymentStatus.CAPTURED || payment.getStatus() == PaymentStatus.REFUNDED) {
             throw new IllegalStateException("Cannot fail payment in state: " + payment.getStatus());
         }
 
@@ -253,7 +258,8 @@ public class PaymentService {
      * @throws ResourceNotFoundException if the payment does not exist
      */
     public Payment getPaymentByOrderId(Long orderId) {
-        return paymentRepository.findByOrderId(orderId)
+        return paymentRepository
+                .findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
     }
 }

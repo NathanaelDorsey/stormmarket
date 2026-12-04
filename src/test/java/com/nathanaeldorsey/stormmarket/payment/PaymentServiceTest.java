@@ -3,8 +3,6 @@ package com.nathanaeldorsey.stormmarket.payment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,7 +11,6 @@ import com.nathanaeldorsey.stormmarket.order.Order;
 import com.nathanaeldorsey.stormmarket.order.OrderRepository;
 import com.nathanaeldorsey.stormmarket.order.OrderService;
 import com.nathanaeldorsey.stormmarket.order.OrderStatus;
-import com.nathanaeldorsey.stormmarket.product.ProductRepository;
 import com.nathanaeldorsey.stormmarket.user.User;
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -24,14 +21,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 /**
  * Tests for PaymentService payment processing logic.
  * Covers payment state transitions, ownership checks, and refund protection.
  */
-
 class PaymentServiceTest {
 
     @Mock
@@ -243,7 +238,6 @@ class PaymentServiceTest {
                 .hasMessageContaining("Cannot fail payment in state");
     }
 
-
     @Test
     void authorizePayment_ThrowsWhenNotOwner() {
         Payment payment = new Payment();
@@ -396,8 +390,6 @@ class PaymentServiceTest {
                 .hasMessage("Payment not found");
     }
 
-
-
     @Test
     void authorizePayment_ThrowsWhenAlreadyAuthorized() {
         Payment payment = new Payment();
@@ -489,5 +481,4 @@ class PaymentServiceTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Cannot capture payment for order in status");
     }
-
 }

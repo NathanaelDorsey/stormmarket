@@ -4,8 +4,8 @@ import com.nathanaeldorsey.stormmarket.cart.Cart;
 import com.nathanaeldorsey.stormmarket.cart.CartItem;
 import com.nathanaeldorsey.stormmarket.cart.CartRepository;
 import com.nathanaeldorsey.stormmarket.common.exception.Ok;
-import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import com.nathanaeldorsey.stormmarket.common.exception.ResourceNotFoundException;
+import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import com.nathanaeldorsey.stormmarket.payment.PaymentService;
 import com.nathanaeldorsey.stormmarket.payment.PaymentStatus;
 import com.nathanaeldorsey.stormmarket.product.Coupon;
@@ -16,6 +16,7 @@ import com.nathanaeldorsey.stormmarket.product.ProductRepository;
 import com.nathanaeldorsey.stormmarket.product.StockError;
 import com.nathanaeldorsey.stormmarket.user.User;
 import com.nathanaeldorsey.stormmarket.user.UserRepository;
+import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -26,7 +27,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import jakarta.validation.Valid;
 
 @Service
 @RequiredArgsConstructor
@@ -157,22 +157,26 @@ public class OrderService {
             // Check for inactive products and reserve stock atomically
             for (CartItem item : cart.getItems()) {
                 if (!item.getProduct().isActive()) {
-                    throw new IllegalStateException("Cannot purchase inactive product: " + item.getProduct().getName());
+                    throw new IllegalStateException("Cannot purchase inactive product: "
+                            + item.getProduct().getName());
                 }
                 // Check for insufficient stock
-                int availableStock = item.getProduct().getStockQuantity() - item.getProduct().getReservedStock();
+                int availableStock =
+                        item.getProduct().getStockQuantity() - item.getProduct().getReservedStock();
                 if (item.getQuantity() > availableStock) {
-                    throw new IllegalStateException("Insufficient stock for product: " + item.getProduct().getName());
+                    throw new IllegalStateException("Insufficient stock for product: "
+                            + item.getProduct().getName());
                 }
                 // Reserve stock for this order atomically
-                Result<Integer, StockError> reserveResult = productRepository.reserveStock(item.getProduct().getId(), item.getQuantity());
+                Result<Integer, StockError> reserveResult =
+                        productRepository.reserveStock(item.getProduct().getId(), item.getQuantity());
                 if (reserveResult.isErr()) {
                     throw reserveResult.getError();
                 }
             }
 
             Order order = createOrder(user, cart);
-            
+
             // Apply shipping info from checkout request if provided
             if (checkoutRequest != null && checkoutRequest.getEmail() != null) {
                 ShippingAddress shippingAddress = new ShippingAddress();
@@ -205,7 +209,8 @@ public class OrderService {
         } else {
             // Guest checkout - requires checkoutRequest with shipping info
             if (checkoutRequest == null || checkoutRequest.getEmail() == null) {
-                throw new IllegalArgumentException("Guest checkout request with shipping info is required for unauthenticated orders");
+                throw new IllegalArgumentException(
+                        "Guest checkout request with shipping info is required for unauthenticated orders");
             }
 
             // Create order directly from checkout request (guests don't have carts)
@@ -231,7 +236,8 @@ public class OrderService {
     @Transactional
     public OrderResponse completeOrderWithPayment(Long orderId) {
         // Lock the order row to prevent race conditions with order cancellation
-        Order order = orderRepository.findByIdWithLock(orderId)
+        Order order = orderRepository
+                .findByIdWithLock(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
         // Check if order is in a valid state for payment completion
@@ -254,14 +260,16 @@ public class OrderService {
         if (!order.isStockDeducted()) {
             for (OrderItem item : order.getItems()) {
                 Product product = item.getProduct();
-                Result<Integer, StockError> captureResult = productRepository.captureStock(product.getId(), item.getQuantity());
+                Result<Integer, StockError> captureResult =
+                        productRepository.captureStock(product.getId(), item.getQuantity());
                 if (captureResult.isErr()) {
                     if (product.getReservedStock() > 0) {
                         // Reservation-backed order but capture failed
                         throw captureResult.getError();
                     }
                     // Legacy order without stock reservations: deduct stock directly
-                    Result<Integer, StockError> deductResult = productRepository.deductStock(product.getId(), item.getQuantity());
+                    Result<Integer, StockError> deductResult =
+                            productRepository.deductStock(product.getId(), item.getQuantity());
                     if (deductResult.isErr()) {
                         throw deductResult.getError();
                     }
@@ -284,7 +292,8 @@ public class OrderService {
     @Transactional
     public OrderResponse cancelOrderWithRefund(Long orderId) {
         // Lock the order row to prevent race conditions with payment capture
-        Order order = orderRepository.findByIdWithLock(orderId)
+        Order order = orderRepository
+                .findByIdWithLock(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
         // If already canceled, skip stock changes to avoid double-release of reservations
@@ -294,13 +303,15 @@ public class OrderService {
 
         // Only allow refund for orders that are not DELIVERED or SHIPPED
         if (order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.SHIPPED) {
-            throw new IllegalStateException("Cannot refund " + order.getStatus() + " order without return authorization");
+            throw new IllegalStateException(
+                    "Cannot refund " + order.getStatus() + " order without return authorization");
         }
 
         // Restore stock for each item only if stock was previously deducted.
         if (order.isStockDeducted()) {
             for (OrderItem item : order.getItems()) {
-                Result<Void, StockError> restoreResult = productRepository.restoreStock(item.getProduct().getId(), item.getQuantity());
+                Result<Void, StockError> restoreResult =
+                        productRepository.restoreStock(item.getProduct().getId(), item.getQuantity());
                 if (restoreResult.isErr()) {
                     throw restoreResult.getError();
                 }
@@ -311,7 +322,8 @@ public class OrderService {
             for (OrderItem item : order.getItems()) {
                 Product product = item.getProduct();
                 if (product.getReservedStock() > 0) {
-                    Result<Void, StockError> releaseResult = productRepository.releaseReservedStock(product.getId(), item.getQuantity());
+                    Result<Void, StockError> releaseResult =
+                            productRepository.releaseReservedStock(product.getId(), item.getQuantity());
                     if (releaseResult.isErr()) {
                         throw releaseResult.getError();
                     }
@@ -404,12 +416,14 @@ public class OrderService {
     @Transactional
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus status, String changedBy) {
         // Lock the order row to prevent race conditions with payment capture
-        Order order =
-                orderRepository.findByIdWithLock(orderId).orElseThrow(() -> new ResourceNotFoundException(ORDER_NOT_FOUND));
+        Order order = orderRepository
+                .findByIdWithLock(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException(ORDER_NOT_FOUND));
 
         OrderStatus currentStatus = order.getStatus();
         boolean validOrderFlow = switch (currentStatus) {
-            case PENDING -> status == OrderStatus.CONFIRMED || status == OrderStatus.CANCELED || status == OrderStatus.EXPIRED;
+            case PENDING ->
+                status == OrderStatus.CONFIRMED || status == OrderStatus.CANCELED || status == OrderStatus.EXPIRED;
             case CONFIRMED -> status == OrderStatus.SHIPPED || status == OrderStatus.CANCELED;
             case SHIPPED -> status == OrderStatus.DELIVERED;
             case DELIVERED, CANCELED, EXPIRED -> false; // No further transitions allowed
@@ -430,7 +444,8 @@ public class OrderService {
         // If the order is canceled or expired and stock was deducted, restore physical stock.
         if ((status == OrderStatus.CANCELED || status == OrderStatus.EXPIRED) && order.isStockDeducted()) {
             for (OrderItem item : order.getItems()) {
-                Result<Void, StockError> restoreResult = productRepository.restoreStock(item.getProduct().getId(), item.getQuantity());
+                Result<Void, StockError> restoreResult =
+                        productRepository.restoreStock(item.getProduct().getId(), item.getQuantity());
                 if (restoreResult.isErr()) {
                     throw restoreResult.getError();
                 }
@@ -441,7 +456,8 @@ public class OrderService {
             for (OrderItem item : order.getItems()) {
                 Product product = item.getProduct();
                 if (product.getReservedStock() > 0) {
-                    Result<Void, StockError> releaseResult = productRepository.releaseReservedStock(product.getId(), item.getQuantity());
+                    Result<Void, StockError> releaseResult =
+                            productRepository.releaseReservedStock(product.getId(), item.getQuantity());
                     if (releaseResult.isErr()) {
                         throw releaseResult.getError();
                     }
@@ -479,7 +495,8 @@ public class OrderService {
             if (order.isStockDeducted()) {
                 // Legacy order - stock was already deducted, restore it
                 for (OrderItem item : order.getItems()) {
-                    Result<Void, StockError> restoreResult = productRepository.restoreStock(item.getProduct().getId(), item.getQuantity());
+                    Result<Void, StockError> restoreResult =
+                            productRepository.restoreStock(item.getProduct().getId(), item.getQuantity());
                     if (restoreResult.isErr()) {
                         throw restoreResult.getError();
                     }
@@ -489,7 +506,8 @@ public class OrderService {
                 for (OrderItem item : order.getItems()) {
                     Product product = item.getProduct();
                     if (product.getReservedStock() > 0) {
-                        Result<Void, StockError> releaseResult = productRepository.releaseReservedStock(product.getId(), item.getQuantity());
+                        Result<Void, StockError> releaseResult =
+                                productRepository.releaseReservedStock(product.getId(), item.getQuantity());
                         if (releaseResult.isErr()) {
                             throw releaseResult.getError();
                         }
