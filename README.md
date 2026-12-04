@@ -457,8 +457,8 @@ Domain-wide adoption of `Result<T, E>` sealed interface for explicit error handl
 ```text
 stormmarket/
 ├── README.md
-├── SEED_DATA.md                 # Seed data & environment docs
-├── DEPLOYMENT.md                # Production deployment guide
+├── docs/SEED_DATA.md              # Seed data & environment docs
+├── docs/DEPLOYMENT.md             # Production deployment guide
 ├── pom.xml
 ├── .env.example                 # Environment variable template
 ├── docker-compose.yml           # Local + demo MySQL
