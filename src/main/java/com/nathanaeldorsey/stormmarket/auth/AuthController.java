@@ -6,6 +6,8 @@ import com.nathanaeldorsey.stormmarket.user.UserResponse;
 import com.nathanaeldorsey.stormmarket.user.UserService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.security.interfaces.RSAPublicKey;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -16,10 +18,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.web.bind.annotation.*;
-
-import java.security.interfaces.RSAPublicKey;
-
-import java.time.Duration;
 
 @RestController
 @RequestMapping("/v1/auth")
@@ -60,8 +58,7 @@ public class AuthController {
      * @throws DisabledException       if the user account is deactivated
      */
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request,
-                                                HttpServletResponse response) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
         try {
             LoginResponse loginResponse = authService.login(request);
 
@@ -72,8 +69,8 @@ public class AuthController {
             loginResponse.setRefreshToken(null);
 
             return ResponseEntity.ok(loginResponse);
-        } catch (org.springframework.security.authentication.BadCredentialsException |
-                 org.springframework.security.authentication.DisabledException e) {
+        } catch (org.springframework.security.authentication.BadCredentialsException
+                | org.springframework.security.authentication.DisabledException e) {
             metrics.incrementAuthFailures();
             throw e;
         }
@@ -104,8 +101,7 @@ public class AuthController {
      */
     @PostMapping("/refresh")
     public ResponseEntity<LoginResponse> refreshToken(
-            @CookieValue(name = "refresh_token", required = false) String refreshToken,
-            HttpServletResponse response) {
+            @CookieValue(name = "refresh_token", required = false) String refreshToken, HttpServletResponse response) {
 
         if (refreshToken == null || refreshToken.isBlank()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -121,8 +117,8 @@ public class AuthController {
             loginResponse.setRefreshToken(null);
 
             return ResponseEntity.ok(loginResponse);
-        } catch (org.springframework.security.authentication.BadCredentialsException |
-                 org.springframework.security.authentication.DisabledException e) {
+        } catch (org.springframework.security.authentication.BadCredentialsException
+                | org.springframework.security.authentication.DisabledException e) {
             // Clear invalid cookie
             clearRefreshTokenCookie(response);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -150,7 +146,8 @@ public class AuthController {
         } else if (refreshToken != null && !refreshToken.isBlank()) {
             // Fallback: extract user from refresh token cookie
             try {
-                JwtDecoder decoder = NimbusJwtDecoder.withPublicKey(rsaPublicKey).build();
+                JwtDecoder decoder =
+                        NimbusJwtDecoder.withPublicKey(rsaPublicKey).build();
                 Jwt jwt = decoder.decode(refreshToken);
                 if ("refresh".equals(jwt.getClaim("type"))) {
                     String username = jwt.getSubject();

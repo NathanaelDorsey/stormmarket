@@ -1,6 +1,7 @@
 package com.nathanaeldorsey.stormmarket.product;
 
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -10,7 +11,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -36,8 +36,8 @@ public class BulkImportController {
         return switch (extension.toLowerCase(Locale.ROOT)) {
             case "csv" -> productBulkService.importFromCsv(file);
             case "json" -> productBulkService.importFromJson(file);
-            default -> throw new IllegalArgumentException(
-                    "Unsupported file type '" + extension + "'. Use .csv or .json");
+            default ->
+                throw new IllegalArgumentException("Unsupported file type '" + extension + "'. Use .csv or .json");
         };
     }
 

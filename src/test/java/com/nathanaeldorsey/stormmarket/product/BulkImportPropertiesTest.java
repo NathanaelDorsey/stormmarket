@@ -5,13 +5,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import jakarta.validation.Validator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import jakarta.validation.Validator;
 import net.jqwik.api.Arbitraries;
-import net.jqwik.api.Combinators;
 import net.jqwik.api.Arbitrary;
+import net.jqwik.api.Combinators;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
@@ -29,7 +29,8 @@ class BulkImportPropertiesTest {
 
     private final ProductService productService = mock(ProductService.class);
     private final Validator validator = mock(Validator.class);
-    private final ProductBulkService bulkService = new ProductBulkService(productService, new ObjectMapper(), validator);
+    private final ProductBulkService bulkService =
+            new ProductBulkService(productService, new ObjectMapper(), validator);
 
     @Provide
     Arbitrary<List<String>> validRows() {
@@ -38,11 +39,12 @@ class BulkImportPropertiesTest {
 
     private Arbitrary<String> validRow() {
         return Combinators.combine(
-                Arbitraries.strings().alpha().ofMinLength(1).ofMaxLength(40),
-                Arbitraries.integers().between(1, 99999)
-                    .map(i -> String.format(Locale.ROOT, "%d.%02d", i / 100, i % 100)),
-                Arbitraries.integers().between(0, 10000))
-            .as((name, price, stock) -> name + ",," + price + "," + stock + ",,,");
+                        Arbitraries.strings().alpha().ofMinLength(1).ofMaxLength(40),
+                        Arbitraries.integers()
+                                .between(1, 99999)
+                                .map(i -> String.format(Locale.ROOT, "%d.%02d", i / 100, i % 100)),
+                        Arbitraries.integers().between(0, 10000))
+                .as((name, price, stock) -> name + ",," + price + "," + stock + ",,,");
     }
 
     @Property(tries = 100)
@@ -51,8 +53,8 @@ class BulkImportPropertiesTest {
         for (String row : rows) {
             csv.append(row).append("\n");
         }
-        MultipartFile file = new MockMultipartFile("file", "products.csv", "text/csv",
-                csv.toString().getBytes());
+        MultipartFile file = new MockMultipartFile(
+                "file", "products.csv", "text/csv", csv.toString().getBytes());
         when(productService.createProduct(any(ProductRequest.class))).thenReturn(new ProductResponse());
         when(validator.validate(any())).thenReturn(Set.of());
 

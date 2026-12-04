@@ -2,17 +2,17 @@ package com.nathanaeldorsey.stormmarket.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
-
-import java.lang.reflect.Method;
 
 class SecurityConfigTest {
 
     @Test
     void securityFilterChainMethodExists() throws Exception {
-        Method method = SecurityConfig.class.getDeclaredMethod("securityFilterChain",
+        Method method = SecurityConfig.class.getDeclaredMethod(
+                "securityFilterChain",
                 HttpSecurity.class,
                 org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter.class);
         assertThat(method).isNotNull();

@@ -1,9 +1,8 @@
 package com.nathanaeldorsey.stormmarket.cart;
 
-import com.nathanaeldorsey.stormmarket.common.exception.Err;
 import com.nathanaeldorsey.stormmarket.common.exception.Ok;
-import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import com.nathanaeldorsey.stormmarket.common.exception.ResourceNotFoundException;
+import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import com.nathanaeldorsey.stormmarket.product.Coupon;
 import com.nathanaeldorsey.stormmarket.product.CouponService;
 import com.nathanaeldorsey.stormmarket.product.CouponValidationError;
@@ -58,17 +57,12 @@ public class CartService {
             return Result.err(CartError.INVALID_QUANTITY);
         }
 
-        User user = userRepository
-                .findById(userId)
-                .filter(User::isActive)
-                .orElse(null);
+        User user = userRepository.findById(userId).filter(User::isActive).orElse(null);
         if (user == null) {
             return Result.err(CartError.USER_NOT_FOUND);
         }
 
-        Product product = productRepository
-                .findById(productId)
-                .orElse(null);
+        Product product = productRepository.findById(productId).orElse(null);
         if (product == null) {
             return Result.err(CartError.PRODUCT_NOT_FOUND);
         }

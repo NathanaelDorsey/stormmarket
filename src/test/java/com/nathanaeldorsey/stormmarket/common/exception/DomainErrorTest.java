@@ -1,16 +1,14 @@
 package com.nathanaeldorsey.stormmarket.common.exception;
 
-import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.Test;
 
 class DomainErrorTest {
 
     @Test
     void domainErrorExtendsRuntimeException() {
-        assertThat(new DomainError("test") {})
-                .isInstanceOf(RuntimeException.class);
+        assertThat(new DomainError("test") {}).isInstanceOf(RuntimeException.class);
     }
 
     @Test

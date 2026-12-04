@@ -1,5 +1,7 @@
 package com.nathanaeldorsey.stormmarket.common.exception;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.nathanaeldorsey.stormmarket.cart.CartError;
 import com.nathanaeldorsey.stormmarket.order.OrderError;
 import com.nathanaeldorsey.stormmarket.payment.PaymentError;
@@ -12,8 +14,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")

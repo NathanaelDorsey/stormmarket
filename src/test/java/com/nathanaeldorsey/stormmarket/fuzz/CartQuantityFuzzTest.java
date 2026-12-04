@@ -15,7 +15,6 @@ package com.nathanaeldorsey.stormmarket.fuzz;
  * - java.math.BigDecimal, java.util.Optional
  *   JDK: product price construction and repository mock stubbing.
  */
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,9 +23,9 @@ import static org.mockito.Mockito.when;
 
 import com.nathanaeldorsey.stormmarket.cart.Cart;
 import com.nathanaeldorsey.stormmarket.cart.CartError;
-import com.nathanaeldorsey.stormmarket.cart.CartRepository;
 import com.nathanaeldorsey.stormmarket.cart.CartItemRepository;
 import com.nathanaeldorsey.stormmarket.cart.CartMapper;
+import com.nathanaeldorsey.stormmarket.cart.CartRepository;
 import com.nathanaeldorsey.stormmarket.cart.CartService;
 import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import com.nathanaeldorsey.stormmarket.product.CouponService;
@@ -53,8 +52,7 @@ class CartQuantityFuzzTest {
             cartRepository, cartItemRepository, productRepository, userRepository, cartMapper, couponService);
 
     @Property(tries = 100)
-    void validQuantitiesBetween1And100AreAccepted(
-            @ForAll @IntRange(min = 1, max = 100) int quantity) {
+    void validQuantitiesBetween1And100AreAccepted(@ForAll @IntRange(min = 1, max = 100) int quantity) {
         User user = activeUser(1L);
         Product product = activeProduct(10L, 1000);
         Cart cart = cartWithUser(user);
@@ -62,8 +60,7 @@ class CartQuantityFuzzTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(productRepository.findById(10L)).thenReturn(Optional.of(product));
         when(cartRepository.findByUserId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndProductId(1L, 10L))
-                .thenReturn(Optional.empty());
+        when(cartItemRepository.findByCartIdAndProductId(1L, 10L)).thenReturn(Optional.empty());
         when(cartRepository.save(any())).thenReturn(cart);
 
         Result<Void, CartError> result = cartService.addProductToCart(1L, 10L, quantity);
@@ -75,8 +72,7 @@ class CartQuantityFuzzTest {
     }
 
     @Property(tries = 100)
-    void quantitiesAbove100AreRejected(
-            @ForAll @IntRange(min = 101, max = 10000) int quantity) {
+    void quantitiesAbove100AreRejected(@ForAll @IntRange(min = 101, max = 10000) int quantity) {
         Result<Void, CartError> result = cartService.updateProductQuantity(1L, 10L, quantity);
 
         assertThat(result.isErr()).isTrue();
@@ -84,8 +80,7 @@ class CartQuantityFuzzTest {
     }
 
     @Property(tries = 100)
-    void quantitiesBelow1AreRejected(
-            @ForAll @IntRange(min = -1000, max = 0) int quantity) {
+    void quantitiesBelow1AreRejected(@ForAll @IntRange(min = -1000, max = 0) int quantity) {
         Result<Void, CartError> result = cartService.updateProductQuantity(1L, 10L, quantity);
 
         assertThat(result.isErr()).isTrue();

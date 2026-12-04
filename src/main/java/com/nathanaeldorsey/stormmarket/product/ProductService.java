@@ -266,7 +266,8 @@ public class ProductService {
         if (request.getCategoryIds() != null) {
             product.getCategories().clear();
             for (Long categoryId : request.getCategoryIds()) {
-                Category category = categoryRepository.findById(categoryId)
+                Category category = categoryRepository
+                        .findById(categoryId)
                         .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + categoryId));
                 product.addCategory(category);
             }

@@ -1,10 +1,10 @@
 package com.nathanaeldorsey.stormmarket.product;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.nathanaeldorsey.stormmarket.common.exception.DomainError;
 import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 class StockErrorTest {
 

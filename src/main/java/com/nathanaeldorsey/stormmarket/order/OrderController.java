@@ -5,6 +5,7 @@ import com.nathanaeldorsey.stormmarket.config.ObservabilityConfig;
 import com.nathanaeldorsey.stormmarket.user.User;
 import com.nathanaeldorsey.stormmarket.user.UserRepository;
 import io.micrometer.core.instrument.Timer;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -14,7 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
-import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -33,8 +33,7 @@ public class OrderController {
 
     @PostMapping
     public ResponseEntity<OrderResponse> placeOrder(
-            Authentication authentication,
-            @Valid @RequestBody(required = false) CheckoutRequest checkoutRequest) {
+            Authentication authentication, @Valid @RequestBody(required = false) CheckoutRequest checkoutRequest) {
         Timer.Sample timer = metrics.startOrderProcessingTimer();
         Long userId = null;
         if (authentication != null && authentication.isAuthenticated()) {
@@ -83,7 +82,8 @@ public class OrderController {
 
     @PatchMapping("/admin/{orderId:\\d+}/status")
     @PreAuthorize("hasRole('ADMIN')")
-    public OrderResponse updateOrderStatus(@PathVariable Long orderId, @RequestParam OrderStatus status, Authentication authentication) {
+    public OrderResponse updateOrderStatus(
+            @PathVariable Long orderId, @RequestParam OrderStatus status, Authentication authentication) {
         User user = getUser(authentication);
         return orderService.updateOrderStatus(orderId, status, user.getUsername());
     }

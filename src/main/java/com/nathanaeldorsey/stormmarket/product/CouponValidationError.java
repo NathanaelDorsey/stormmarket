@@ -7,7 +7,8 @@ package com.nathanaeldorsey.stormmarket.product;
 public class CouponValidationError extends RuntimeException {
     public static final CouponValidationError NOT_FOUND = new CouponValidationError("Coupon not found");
     public static final CouponValidationError EXPIRED = new CouponValidationError("Coupon has expired");
-    public static final CouponValidationError USAGE_LIMIT_REACHED = new CouponValidationError("Coupon usage limit reached");
+    public static final CouponValidationError USAGE_LIMIT_REACHED =
+            new CouponValidationError("Coupon usage limit reached");
     public static final CouponValidationError INACTIVE = new CouponValidationError("Coupon is not active");
 
     private CouponValidationError(String message) {

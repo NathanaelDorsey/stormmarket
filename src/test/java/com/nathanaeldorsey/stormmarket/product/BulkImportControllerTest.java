@@ -34,7 +34,6 @@ import org.springframework.web.multipart.MultipartFile;
  * Tests for BulkImportController bulk product import/export endpoints.
  * Covers CSV and JSON import, export, and error handling.
  */
-
 class BulkImportControllerTest {
 
     @Autowired
@@ -48,7 +47,10 @@ class BulkImportControllerTest {
         BulkImportResult result = BulkImportResult.of(2, 2, 0, List.of());
         when(productBulkService.importFromCsv(any(MultipartFile.class))).thenReturn(result);
 
-        MockMultipartFile file = new MockMultipartFile("file", "products.csv", "text/csv",
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "products.csv",
+                "text/csv",
                 "name,price\nWidget,9.99\nGadget,19.99\n".getBytes(StandardCharsets.UTF_8));
 
         mockMvc.perform(multipart("/v1/products/bulk-import").file(file))
@@ -65,7 +67,10 @@ class BulkImportControllerTest {
         BulkImportResult result = BulkImportResult.of(3, 2, 1, List.of());
         when(productBulkService.importFromJson(any(MultipartFile.class))).thenReturn(result);
 
-        MockMultipartFile file = new MockMultipartFile("file", "products.json", "application/json",
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "products.json",
+                "application/json",
                 "[{\"name\":\"Widget\",\"price\":9.99}]".getBytes(StandardCharsets.UTF_8));
 
         mockMvc.perform(multipart("/v1/products/bulk-import").file(file))
@@ -79,8 +84,7 @@ class BulkImportControllerTest {
     void bulkImportUnsupportedFileTypeReturnsBadRequest() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "products.txt", "text/plain", "name,price\n".getBytes());
 
-        mockMvc.perform(multipart("/v1/products/bulk-import").file(file))
-                .andExpect(status().isBadRequest());
+        mockMvc.perform(multipart("/v1/products/bulk-import").file(file)).andExpect(status().isBadRequest());
     }
 
     @Test

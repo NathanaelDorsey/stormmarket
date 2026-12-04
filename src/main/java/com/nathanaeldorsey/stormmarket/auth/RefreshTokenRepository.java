@@ -50,7 +50,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
      */
     @Modifying
     @Transactional
-    @Query("UPDATE RefreshToken rt SET rt.revoked = true, rt.revokedAt = :now, rt.revokedReason = :reason WHERE rt.userId = :userId AND rt.revoked = false")
+    @Query(
+            "UPDATE RefreshToken rt SET rt.revoked = true, rt.revokedAt = :now, rt.revokedReason = :reason WHERE rt.userId = :userId AND rt.revoked = false")
     int revokeAllForUser(@Param("userId") Long userId, @Param("now") Instant now, @Param("reason") String reason);
 
     /**

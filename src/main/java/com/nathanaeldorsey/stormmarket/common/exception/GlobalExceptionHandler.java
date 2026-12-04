@@ -10,10 +10,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -198,8 +198,7 @@ public class GlobalExceptionHandler {
      * @return 400 Bad Request
      */
     @ExceptionHandler(InvalidFileException.class)
-    public ResponseEntity<ApiErrorResponse> handleInvalidFile(
-            InvalidFileException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleInvalidFile(InvalidFileException ex, HttpServletRequest request) {
         return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI());
     }
 
@@ -214,7 +213,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleFileStorage(FileStorageException ex, HttpServletRequest request) {
         logger.error("File storage error while handling request: {}", request.getRequestURI(), ex);
         return buildErrorResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store or retrieve the uploaded file", request.getRequestURI());
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Failed to store or retrieve the uploaded file",
+                request.getRequestURI());
     }
 
     /**
@@ -227,8 +228,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiErrorResponse> handleMaxUploadSizeExceeded(
             MaxUploadSizeExceededException ex, HttpServletRequest request) {
-        return buildErrorResponse(
-                HttpStatus.BAD_REQUEST, "File exceeds maximum size of 5MB", request.getRequestURI());
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, "File exceeds maximum size of 5MB", request.getRequestURI());
     }
 
     /**

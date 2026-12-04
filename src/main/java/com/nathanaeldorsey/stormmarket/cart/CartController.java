@@ -1,7 +1,7 @@
 package com.nathanaeldorsey.stormmarket.cart;
 
-import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import com.nathanaeldorsey.stormmarket.common.exception.ResourceNotFoundException;
+import com.nathanaeldorsey.stormmarket.common.exception.Result;
 import com.nathanaeldorsey.stormmarket.user.User;
 import com.nathanaeldorsey.stormmarket.user.UserRepository;
 import jakarta.validation.Valid;
@@ -51,7 +51,8 @@ public class CartController {
         User user = userRepository
                 .findByUsername(authentication.getName())
                 .orElseThrow(() -> new ResourceNotFoundException(USER_NOT_FOUND));
-        Result<Void, CartError> result = cartService.addProductToCart(user.getId(), request.getProductId(), request.getQuantity());
+        Result<Void, CartError> result =
+                cartService.addProductToCart(user.getId(), request.getProductId(), request.getQuantity());
         if (result.isErr()) {
             throw result.getError();
         }
@@ -77,7 +78,8 @@ public class CartController {
                 .findByUsername(authentication.getName())
                 .orElseThrow(() -> new ResourceNotFoundException(USER_NOT_FOUND));
 
-        Result<Void, CartError> result = cartService.updateProductQuantity(user.getId(), productId, request.getQuantity());
+        Result<Void, CartError> result =
+                cartService.updateProductQuantity(user.getId(), productId, request.getQuantity());
         if (result.isErr()) {
             throw result.getError();
         }
@@ -134,9 +136,7 @@ public class CartController {
      * @throws IllegalStateException if the coupon is expired or usage limit reached
      */
     @PostMapping("/coupon")
-    public CartResponse applyCoupon(
-            @RequestParam String code,
-            Authentication authentication) {
+    public CartResponse applyCoupon(@RequestParam String code, Authentication authentication) {
         User user = userRepository
                 .findByUsername(authentication.getName())
                 .orElseThrow(() -> new ResourceNotFoundException(USER_NOT_FOUND));

@@ -1,9 +1,7 @@
 package com.nathanaeldorsey.stormmarket.order;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -63,16 +61,45 @@ public class CheckoutRequest {
     private String guestAddress;
 
     // Getters for legacy fields
-    public String getGuestEmail() { return guestEmail; }
-    public void setGuestEmail(String guestEmail) { this.guestEmail = guestEmail; }
-    public String getGuestFirstName() { return guestFirstName; }
-    public void setGuestFirstName(String guestFirstName) { this.guestFirstName = guestFirstName; }
-    public String getGuestLastName() { return guestLastName; }
-    public void setGuestLastName(String guestLastName) { this.guestLastName = guestLastName; }
-    public String getGuestPhone() { return guestPhone; }
-    public void setGuestPhone(String guestPhone) { this.guestPhone = guestPhone; }
-    public String getGuestAddress() { return guestAddress; }
-    public void setGuestAddress(String guestAddress) { this.guestAddress = guestAddress; }
+    public String getGuestEmail() {
+        return guestEmail;
+    }
+
+    public void setGuestEmail(String guestEmail) {
+        this.guestEmail = guestEmail;
+    }
+
+    public String getGuestFirstName() {
+        return guestFirstName;
+    }
+
+    public void setGuestFirstName(String guestFirstName) {
+        this.guestFirstName = guestFirstName;
+    }
+
+    public String getGuestLastName() {
+        return guestLastName;
+    }
+
+    public void setGuestLastName(String guestLastName) {
+        this.guestLastName = guestLastName;
+    }
+
+    public String getGuestPhone() {
+        return guestPhone;
+    }
+
+    public void setGuestPhone(String guestPhone) {
+        this.guestPhone = guestPhone;
+    }
+
+    public String getGuestAddress() {
+        return guestAddress;
+    }
+
+    public void setGuestAddress(String guestAddress) {
+        this.guestAddress = guestAddress;
+    }
 
     // Normalize address fields from single-line address if not provided
     public void normalizeAddress() {

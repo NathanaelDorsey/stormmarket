@@ -5,5 +5,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /**
  * Repository for shipping address entities.
  */
-public interface ShippingAddressRepository extends JpaRepository<ShippingAddress, Long> {
-}
+public interface ShippingAddressRepository extends JpaRepository<ShippingAddress, Long> {}

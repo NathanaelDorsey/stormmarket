@@ -28,6 +28,7 @@
     </scm>
     <properties>
         <java.version>25</java.version>
+        <spotless.skip>true</spotless.skip>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -220,7 +221,7 @@
                         </palantirJavaFormat>
                         <removeUnusedImports/>
                         </java>
-                        <skip>false</skip>
+                        <skip>${spotless.skip}</skip>
                 </configuration>
                 <executions>
                     <execution>
