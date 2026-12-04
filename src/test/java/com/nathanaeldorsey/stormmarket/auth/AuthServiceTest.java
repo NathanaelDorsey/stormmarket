@@ -12,6 +12,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+
+import java.security.interfaces.RSAPublicKey;
 
 @ExtendWith(MockitoExtension.class)
 /**
@@ -33,11 +36,14 @@ class AuthServiceTest {
     @Mock
     private JwtService jwtService;
 
+    @Mock
+    private RSAPublicKey rsaPublicKey;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, passwordEncoder, userMapper, jwtService);
+        authService = new AuthService(userRepository, passwordEncoder, userMapper, jwtService, rsaPublicKey);
     }
 
     @Test
@@ -57,13 +63,15 @@ class AuthServiceTest {
 
         when(userRepository.findByUsername("alice")).thenReturn(java.util.Optional.of(user));
         when(passwordEncoder.matches("secret123", "encoded")).thenReturn(true);
-        when(jwtService.generateToken(user)).thenReturn("jwt-token");
+        when(jwtService.generateAccessToken(user)).thenReturn("jwt-access-token");
+        when(jwtService.generateRefreshToken(user)).thenReturn("jwt-refresh-token");
         when(userMapper.toResponse(user)).thenReturn(userResponse);
 
         LoginResponse response = authService.login(request);
 
         assertNotNull(response);
-        assertEquals("jwt-token", response.getToken());
+        assertEquals("jwt-access-token", response.getToken());
+        assertEquals("jwt-refresh-token", response.getRefreshToken());
         assertEquals("alice", response.getUser().getUsername());
         verify(userRepository).findByUsername("alice");
     }
@@ -111,5 +119,39 @@ class AuthServiceTest {
         when(passwordEncoder.matches("secret123", "encoded")).thenReturn(true);
 
         assertThrows(DisabledException.class, () -> authService.login(request));
+    }
+
+    @Test
+    void getCurrentUserReturnsUserWhenExists() {
+        User user = new User();
+        user.setUsername("alice");
+        user.setFirstName("Alice");
+        user.setLastName("Smith");
+        user.setEmail("alice@example.com");
+        user.setRole(Role.USER);
+        user.setActive(true);
+
+        UserResponse userResponse = new UserResponse();
+        userResponse.setUsername("alice");
+        userResponse.setFirstName("Alice");
+        userResponse.setLastName("Smith");
+        userResponse.setEmail("alice@example.com");
+        userResponse.setRole(Role.USER);
+
+        when(userRepository.findByUsername("alice")).thenReturn(java.util.Optional.of(user));
+        when(userMapper.toResponse(user)).thenReturn(userResponse);
+
+        UserResponse result = authService.getCurrentUser("alice");
+
+        assertNotNull(result);
+        assertEquals("alice", result.getUsername());
+        verify(userRepository).findByUsername("alice");
+    }
+
+    @Test
+    void getCurrentUserThrowsWhenUserNotFound() {
+        when(userRepository.findByUsername("missing")).thenReturn(java.util.Optional.empty());
+
+        assertThrows(BadCredentialsException.class, () -> authService.getCurrentUser("missing"));
     }
 }

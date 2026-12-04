@@ -9,15 +9,16 @@ This project models a marketplace API with JWT-based auth, role-aware admin acti
 | Component | Status |
 |-----------|--------|
 | Backend API | ✅ **COMPLETE** |
-| Frontend/Client | 🔄 **IN-PROGRESS** |
+| Frontend/Client (React + Vite + TypeScript) | ✅ **COMPLETE** (`stormmarket-frontend/`) |
 | CI/CD Pipeline | ✅ **COMPLETE** |
+| Environment Profiles | ✅ **COMPLETE** (local/demo/prod) |
 
 ## Why this project exists
 
 This application is meant to showcase the kinds of decisions real backend teams make:
 
 - separate controller, service, repository, and domain responsibilities
-- secure API design with JWT bearer authentication
+- secure API design with JWT bearer authentication + refresh token rotation
 - migration-based schema evolution with Flyway
 - API contracts built around DTOs, validation, and structured errors
 - testing that is fast by default but realistic when database behavior matters
@@ -30,6 +31,8 @@ This application is meant to showcase the kinds of decisions real backend teams 
 - public product and category catalog reads
 - cart, order, shipping, coupon discounts, and transaction foundations
 - application boot verification with a lightweight smoke suite
+- **React + Vite + TypeScript frontend** with typed API client (openapi-fetch)
+- **JWT access tokens (1hr) + httpOnly refresh cookies (30 days) with auto-refresh**
 
 ## Tech stack
 
@@ -39,7 +42,7 @@ This application is meant to showcase the kinds of decisions real backend teams 
 - Spring Data JPA
 - Spring Security
 - OAuth2 Resource Server + JWT
-- MySQL
+- MySQL (production, demo, local)
 - Flyway
 - H2 (test default)
 - Testcontainers (MySQL integration validation)
@@ -48,6 +51,10 @@ This application is meant to showcase the kinds of decisions real backend teams 
 - JUnit 5 + Spring Test
 - JaCoCo
 - jqwik (property-based testing)
+- **React 18 + Vite + TypeScript** (frontend)
+- **TanStack Query** (server state)
+- **React Router v6** (routing)
+- **openapi-fetch** (type-safe API client)
 
 ## Architecture
 
@@ -72,6 +79,136 @@ The system is built around secure API practices:
 - admin-only workflows require ADMIN authority
 - JWT authentication is enforced for protected requests
 - invalid credentials and disabled accounts return 401-style responses
+- **access tokens**: 1-hour expiry, sent in `Authorization: Bearer` header
+- **refresh tokens**: 30-day expiry, stored in httpOnly `Secure; SameSite=Lax` cookie
+- **auto-refresh**: frontend interceptor retries 401 requests after token refresh
+- **logout**: clears refresh cookie server-side
+
+### Auth Endpoints
+
+| Endpoint | Method | Auth | Description |
+|----------|--------|------|-------------|
+| `/v1/auth/register` | POST | Public | Create new user |
+| `/v1/auth/login` | POST | Public | Login, returns access token, sets refresh cookie |
+| `/v1/auth/me` | GET | Required | Get current user profile |
+| `/v1/auth/refresh` | POST | Cookie | Rotate access + refresh tokens |
+| `/v1/auth/logout` | POST | Cookie | Clear refresh cookie |
+
+---
+
+## Environment Profiles (NEW)
+
+The application uses **Spring profiles** to isolate environments with separate databases and seed data:
+
+| Profile | Database | Seed Data | Port | Use Case |
+|---------|----------|-----------|------|----------|
+| `local` (default) | `stormmarket_local` | ✅ Yes | 8080 | Daily development |
+| `demo` | `stormmarket_demo` | ✅ Yes | 8080 | Demos, QA, stakeholders |
+| `prod` | `stormmarket` | ❌ **Never** | 8080 | Live customer data |
+| `test` | H2 (in-memory) | Via API | 8080 | CI / automated tests |
+
+### Quick Start (Local Development)
+
+```bash
+# 1. Start databases (MySQL local + demo)
+docker-compose up -d
+
+# 2. Run application (local profile by default)
+./mvnw spring-boot:run
+
+# 3. Start frontend (separate terminal)
+cd stormmarket-frontend
+npm run dev
+
+# 4. Test API
+curl http://localhost:8080/v1/products
+curl -X POST http://localhost:8080/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"Password123!"}'
+```
+
+### Demo Profile
+
+```bash
+./mvnw spring-boot:run -Dspring.profiles.active=demo
+```
+
+### Production Profile
+
+```bash
+./mvnw spring-boot:run -Dspring.profiles.active=prod
+```
+
+> **Production Safety**: The V99 seed migration is excluded in `prod` profile via `FlywayConfig.ignoreMigrationPatterns("V99*")`. Production database has no default users — create admin via secure process.
+
+---
+
+## Database Management
+
+### Docker Compose (Recommended)
+
+```bash
+# Start all databases
+docker-compose up -d
+
+# Start only local
+docker-compose up -d mysql-local
+
+# Start only demo
+docker-compose up -d mysql-demo
+
+# Stop (preserves data)
+docker-compose down
+
+# Stop and remove volumes (DATA LOSS!)
+docker-compose down -v
+```
+
+### phpMyAdmin
+
+Access at `http://localhost:8081` (PMA connects to both mysql-local and mysql-demo)
+
+### Manual Seed Migration
+
+```bash
+# Seed local database
+./scripts/seed-database.sh local
+
+# Seed demo database
+./scripts/seed-database.sh demo
+
+# Production - BLOCKED
+./scripts/seed-database.sh prod  # Fails with error
+```
+
+---
+
+## Seed Data (Local & Demo Only)
+
+| Entity | Count |
+|--------|-------|
+| Categories | 8 (Electronics, Clothing, Books, Home & Garden, Sports, Beauty, Toys, Automotive) |
+| Users | 6 (1 admin, 4 active, 1 inactive) |
+| Products | 40 (5 per category) |
+| Coupons | 6 (WELCOME10, SAVE20, FLAT15, FREESHIP, VIP25, EXPIRED) |
+| Carts | 4 (pre-populated for active users) |
+| Orders | 6 (various statuses: DELIVERED, SHIPPED, CONFIRMED, PENDING, CANCELLED) |
+| Payments | 5 |
+| Order Events | 4 |
+| Shipping Addresses | 4 |
+
+### Login Credentials (Local & Demo)
+
+| Username | Password | Role | Status |
+|----------|----------|------|--------|
+| `admin` | `Password123!` | ADMIN | Active |
+| `johndoe` | `Password123!` | USER | Active |
+| `janesmith` | `Password123!` | USER | Active |
+| `bobwilson` | `Password123!` | USER | Active |
+| `alicebrown` | `Password123!` | USER | Active |
+| `inactive` | `Password123!` | USER | Inactive |
+
+---
 
 ## CI/CD Pipeline (Complete)
 
@@ -90,7 +227,7 @@ The project includes a complete CI/CD pipeline via GitHub Actions and local boot
 | Component | Status | Description |
 |-----------|--------|-------------|
 | Postman API Tests | ✅ Complete | 21 requests, ~48 assertions executed per run (201 declared in collection), 0 failures |
-| Maven Verify | ✅ Complete | 186 tests, 0 SpotBugs, 0 FindSecBugs, JaCoCo (56% instruction / 40% branch / 58% line) |
+| Maven Verify | ✅ Complete | 188 tests, 0 SpotBugs, 0 FindSecBugs, JaCoCo (56% instruction / 40% branch / 58% line) |
 | Code Formatting | ✅ Complete | Spotless (Palantir Java Format) |
 | CodeRabbit AI Review | ✅ Complete | Automated PR review |
 | Local Bootstrap | ✅ Complete | `scripts/test-bootstrap.sh` |
@@ -101,7 +238,7 @@ The project includes a complete CI/CD pipeline via GitHub Actions and local boot
 | Build/Deploy Workflow | ✅ Complete | GitHub Actions docker-build-deploy.yml |
 | Smoke Test Script | ✅ Complete | scripts/smoke-test.sh for post-deploy validation |
 | Container Registry | ✅ Complete | GitHub Container Registry (ghcr.io) |
-| Result<T,E> Pattern | ✅ Complete | Domain-wide explicit error handling (7 epics, 186 tests) |
+| Result<T,E> Pattern | ✅ Complete | Domain-wide explicit error handling (7 epics, 188 tests) |
 
 ### Local CI Validation
 
@@ -114,10 +251,65 @@ This script:
 1. Starts Spring Boot with H2 in-memory database
 2. Registers test users (ci_admin, ci_user) with Argon2 passwords
 3. Updates admin role to ADMIN via H2 Shell
-5. Gets JWT tokens (RS256)
+4. Gets JWT tokens (RS256)
 5. Creates test data (categories, products) via admin API
 6. Runs Postman collection (21 requests, ~48 assertions executed per run)
-6. Cleans up H2 database on exit
+7. Cleans up H2 database on exit
+
+---
+
+## Frontend (React + Vite + TypeScript)
+
+The frontend is a complete SPA in `stormmarket-frontend/`:
+
+### Features
+
+- **Product catalog** with search, pagination, and category filtering
+- **Product detail** pages with add-to-cart
+- **Authentication**: login/register with JWT + auto-refresh
+- **Shopping cart** with quantity updates, coupons, and totals
+- **Checkout** (authenticated + guest)
+- **Order history** and detail views
+- **Responsive design** with CSS variables (no framework)
+
+### Tech Stack
+
+| Tool | Purpose |
+|------|---------|
+| React 18 + Vite | Build tool + dev server |
+| TypeScript | Type safety |
+| TanStack Query | Server state management |
+| React Router v6 | Client-side routing |
+| openapi-fetch | Type-safe API client (generated from OpenAPI) |
+| CSS Variables | Design system (no Tailwind) |
+
+### Development
+
+```bash
+cd stormmarket-frontend
+npm install
+npm run dev
+
+# Open http://localhost:5173
+```
+
+The Vite dev server proxies `/v1/*` to `http://localhost:8080`, handling CORS and cookies automatically.
+
+### Production Build
+
+```bash
+npm run build
+# Output in dist/
+```
+
+### Generate Types from OpenAPI
+
+```bash
+# After backend is running
+npx openapi-typescript http://localhost:8080/v3/api-docs -o src/api/schema.ts
+```
+
+---
 
 ## Testing strategy
 
@@ -169,7 +361,7 @@ Testcontainers detects `DOCKER_HOST` and will talk to the Podman socket automati
 
 | Domain              | What is tested                                                                              | Test class                                                        |
 | ------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Auth & users        | Registration, login, JWT validation, inactive users, duplicate detection                    | `AuthServiceTest`, `GlobalExceptionHandlerTest`                   |
+| Auth & users        | Registration, login, JWT validation, inactive users, duplicate detection, refresh tokens    | `AuthServiceTest`, `GlobalExceptionHandlerTest`, `AuthControllerTest` |
 | Categories          | CRUD, unique constraints, authorization, validation errors                                  | `CategoryControllerTest`, `CategoryServiceTest`                   |
 | Products            | Create/update/delete, search/filter, pagination, admin endpoints, stock                     | `ProductControllerTest`, `ProductServiceTest`                     |
 | Cart                | Add/remove/update items, quantity boundaries, stock checks, totals, cross-user isolation    | `CartControllerTest`, `CartServiceTest`, `MySqlIntegrationTest`   |
@@ -211,7 +403,7 @@ open target/site/jacoco/index.html
 
 ### Test status
 
-All 186 tests pass on `./mvnw test` (BUILD SUCCESS, 0 failures, 0 errors, 0 skipped).
+All 188 tests pass on `./mvnw test` (BUILD SUCCESS, 0 failures, 0 errors, 0 skipped).
 Postman collection: 21 requests, ~48 assertions executed per run (201 declared across all response branches), 0 failures.
 
 ### Result<T,E> Pattern (NEW)
@@ -258,36 +450,70 @@ Domain-wide adoption of `Result<T, E>` sealed interface for explicit error handl
 - `stormmarket_users_active` — active user gauge
 - `stormmarket_users_registered_total` — registered users
 
+---
+
 ## Project structure
 
 ```text
 stormmarket/
 ├── README.md
+├── SEED_DATA.md                 # Seed data & environment docs
+├── DEPLOYMENT.md                # Production deployment guide
 ├── pom.xml
+├── .env.example                 # Environment variable template
+├── docker-compose.yml           # Local + demo MySQL
 ├── scripts/
-│   └── test-bootstrap.sh          # Local CI bootstrap
+│   ├── test-bootstrap.sh        # Local CI bootstrap
+│   ├── seed-database.sh         # Manual seed runner
+│   └── smoke-test.sh            # Post-deploy validation
 ├── specs/
-│   ├── product/                   # SCOPE, VISION, GLOSSARY
-│   ├── tech-architecture/         # Tech plans (security, test, design, etc.)
-│   ├── epics/                     # Epic capsules
-│   └── state.yaml                 # Session state
+│   ├── product/                 # SCOPE, VISION, GLOSSARY
+│   ├── tech-architecture/       # Tech plans (security, test, design, etc.)
+│   ├── epics/                   # Epic capsules
+│   └── state.yaml               # Session state
 ├── src/
 │   ├── main/
 │   │   ├── java/
 │   │   │   └── com/nathanaeldorsey/stormmarket/
+│   │   │       ├── admin/       # Admin endpoints
+│   │   │       ├── auth/        # Auth (JWT, login, register, refresh)
+│   │   │       ├── cart/        # Cart domain
+│   │   │       ├── category/    # Category domain
+│   │   │       ├── common/exception/  # Result<T,E>, DomainError
+│   │   │       ├── config/      # Security, Flyway, Observability
+│   │   │       ├── order/       # Order domain
+│   │   │       ├── payment/     # Payment domain
+│   │   │       ├── product/     # Product domain
+│   │   │       └── user/        # User domain
 │   │   ├── resources/
-│   │   │   ├── application.yaml
-│   │   │   └── db/migration/      # 25 Flyway migrations
+│   │   │   ├── application.yaml            # Common config
+│   │   │   ├── application-local.yaml      # Local dev (seed ON)
+│   │   │   ├── application-demo.yaml       # Demo (seed ON)
+│   │   │   ├── application-prod.yaml       # Production (seed OFF)
+│   │   │   ├── application-test.yaml       # Test (H2)
+│   │   │   └── db/migration/               # 25 Flyway migrations + V99 seed
 │   ├── test/
 │   │   ├── java/
 │   │   │   └── com/nathanaeldorsey/stormmarket/
 │   │   │       └── fuzz/          # jqwik property tests
 │   │   └── resources/
+│   │       ├── data-test.sql      # H2 test seed
+│   │       └── application-*.yaml
 │   └── project_outline.txt
+├── stormmarket-frontend/          # React + Vite + TypeScript frontend
+│   ├── src/
+│   │   ├── api/                   # openapi-fetch client
+│   │   ├── components/            # Header, etc.
+│   │   ├── context/               # Auth, Query providers
+│   │   ├── pages/                 # Product, Cart, Checkout, Orders, Auth
+│   │   └── types/                 # TypeScript API types
+│   └── package.json
 ├── postman/
 │   └── collections/               # Postman v3 schema
 └── target/
 ```
+
+---
 
 ## Getting started
 
@@ -296,11 +522,19 @@ stormmarket/
 - Java 25
 - Maven
 - Docker or Podman for MySQL/Testcontainers validation
+- Node.js 18+ (for frontend)
 
 ### Run the application
 
 ```bash
+# Terminal 1: Backend
 ./mvnw spring-boot:run
+
+# Terminal 2: Frontend
+cd stormmarket-frontend
+npm run dev
+
+# Open http://localhost:5173
 ```
 
 ### Run the default test suite
@@ -323,16 +557,22 @@ This requires Docker or Podman because the MySQL integration tests start a dispo
 ./scripts/test-bootstrap.sh admin
 ```
 
+---
+
 ## What I built
 
 This is a marketplace backend with a realistic, production-aware structure. It includes:
 
-- JWT-based authentication and authorization
+- JWT-based authentication and authorization with refresh token rotation
 - role-protected admin operations
 - catalog and product management with coupon discount support
 - migration-based persistence conventions
 - layered services and repository-based domain logic
 - a multi-layered test suite for trust and maintainability
+- **environment profiles** for safe local/demo/production separation
+- **React + Vite frontend** with typed API client and auto-refresh
+
+---
 
 ## Challenges I solved
 
@@ -344,6 +584,10 @@ This is a marketplace backend with a realistic, production-aware structure. It i
 - wired coupon discounts into cart and checkout flow (apply/remove coupon on cart, snapshot discount on order, usage count incremented on payment capture)
 - validated migration and persistence behavior with Testcontainers
 - built local CI bootstrap for full pipeline validation without CI server
+- **isolated seed data to non-production environments via profile-specific Flyway config**
+- **implemented JWT access + httpOnly refresh cookie flow with auto-refresh**
+
+---
 
 ## What I learned
 
@@ -352,9 +596,14 @@ This is a marketplace backend with a realistic, production-aware structure. It i
 - why migration-backed schema validation matters for database correctness
 - how test failures reveal service contract issues early
 - how to design a backend that is secure, maintainable, and testable
+- **how to use Spring profiles + Flyway to safely gate seed data**
+- **how to implement secure cookie-based refresh tokens with CSRF protection**
+
+---
 
 ## Future improvements
 
 - expand admin workflows and reporting
 - add full e2e API documentation and examples
-- optionally add a frontend client for a complete storefront experience
+- complete WorkOS SSO integration as v2 feature branch
+- add structured logging correlation IDs across services

@@ -12,6 +12,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.Arrays;
+import java.util.List;
 
 @Configuration
 @EnableMethodSecurity
@@ -22,6 +29,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * ROLE_* authorities), and a stateless session filter chain. Public access is granted
  * to /v1/auth/** and GET /v1/products/** and GET /v1/categories/**; all other endpoints require
  * authentication, with product/admin and category mutating endpoints restricted to ADMIN.
+ * Includes CORS configuration for frontend integration with cookie support.
  */
 public class SecurityConfig {
     private static final String AUTH_PATH = "/v1/auth/**";
@@ -29,65 +37,63 @@ public class SecurityConfig {
     private static final String CATEGORIES_PATH = "/v1/categories/**";
     private static final String ADMIN_ROLE = "ADMIN";
 
-    @Bean // Tells Spring, to create object and manage as bean
-    public PasswordEncoder passwordEncoder() { // Component for hashing passwords
+    @Bean
+    public PasswordEncoder passwordEncoder() {
         return Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8();
     }
 
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
-        // Maps JWT role to Spring Security Authority
         JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
-
         authoritiesConverter.setAuthoritiesClaimName("role");
         authoritiesConverter.setAuthorityPrefix("ROLE_");
 
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-
         converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
-
         return converter;
     }
 
     @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        // Allow frontend origins - configure via environment in production
+        configuration.setAllowedOrigins(Arrays.asList(
+                "http://localhost:5173",   // Vite dev server
+                "http://localhost:3000",   // Alternative dev port
+                "http://127.0.0.1:5173",
+                "http://127.0.0.1:3000"
+        ));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(Arrays.asList("*"));
+        configuration.setAllowCredentials(true); // Critical for httpOnly cookies
+        configuration.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter) {
-        // rules for handling incoming requests
-        // CSRF is disabled because this API uses stateless JWT bearer-token authentication.
-        http.csrf(AbstractHttpConfigurer::disable)
+            HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+        http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // Disable csrf as using bearer token
-                .authorizeHttpRequests(auth -> auth // configure request permissions
-                        .requestMatchers(AUTH_PATH)
-                        .permitAll() // explicit permit all requests to /v1/auth
-                        // Actuator endpoints - permit for monitoring
-                        .requestMatchers("/actuator/**")
-                        .permitAll()
-                        // Admin product endpoints require the ADMIN role.
-                        .requestMatchers("/v1/products/admin/**")
-                        .hasRole(ADMIN_ROLE)
-                        .requestMatchers(HttpMethod.GET, CATEGORIES_PATH)
-                        .permitAll() // permit all GET requests to categories
-                        .requestMatchers(HttpMethod.GET, PRODUCTS_PATH)
-                        .permitAll() // permit all GET requests to products
-                        // Guest checkout - permit anonymous POST /v1/orders
-                        .requestMatchers(HttpMethod.POST, "/v1/orders")
-                        .permitAll()
-                        .requestMatchers(HttpMethod.POST, PRODUCTS_PATH, CATEGORIES_PATH)
-                        .hasRole(ADMIN_ROLE)
-                        .requestMatchers(HttpMethod.PUT, PRODUCTS_PATH, CATEGORIES_PATH)
-                        .hasRole(ADMIN_ROLE)
-                        .requestMatchers(HttpMethod.DELETE, PRODUCTS_PATH, CATEGORIES_PATH)
-                        .hasRole(ADMIN_ROLE)
-                        // Uploaded product images are public.
-                        .requestMatchers(HttpMethod.GET, "/v1/files/**")
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated()) // all others must be authenticated
-                .oauth2ResourceServer(
-                        oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(
-                                jwtAuthenticationConverter)) // enable Spring Security JWT authentication
-                        );
-        return http.build(); // returns SecurityFilterChain bean for processing requests
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(AUTH_PATH).permitAll()
+                        .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/v1/products/admin/**").hasRole(ADMIN_ROLE)
+                        .requestMatchers(HttpMethod.GET, CATEGORIES_PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, PRODUCTS_PATH).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/v1/orders").permitAll()
+                        .requestMatchers(HttpMethod.POST, PRODUCTS_PATH, CATEGORIES_PATH).hasRole(ADMIN_ROLE)
+                        .requestMatchers(HttpMethod.PUT, PRODUCTS_PATH, CATEGORIES_PATH).hasRole(ADMIN_ROLE)
+                        .requestMatchers(HttpMethod.DELETE, PRODUCTS_PATH, CATEGORIES_PATH).hasRole(ADMIN_ROLE)
+                        .requestMatchers(HttpMethod.GET, "/v1/files/**").permitAll()
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt
+                        .jwtAuthenticationConverter(jwtAuthenticationConverter)));
+        return http.build();
     }
 }

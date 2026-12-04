@@ -1,0 +1,81 @@
+# Local Development Configuration
+# Activated with: --spring.profiles.active=local (default if no profile set)
+# Uses MySQL with seed data for full local development
+
+spring:
+  config:
+    activate:
+      on-profile: local
+
+  datasource:
+    url: ${STORMMARKET_LOCAL_DB_URL:jdbc:mysql://localhost:3306/stormmarket_local}
+    username: ${STORMMARKET_LOCAL_DB_USERNAME:stormmarket}
+    password: ${STORMMARKET_LOCAL_DB_PASSWORD:password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        show_sql: true
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    # Include seed migration for local development
+
+  # Local logging: console, debug
+  logging:
+    level:
+      root: INFO
+      com.nathanaeldorsey.stormmarket: DEBUG
+      org.springframework.web: DEBUG
+      org.hibernate.SQL: DEBUG
+      org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+    format: console
+
+  # Local actuator: all endpoints
+  management:
+    endpoints:
+      web:
+        exposure:
+          include: "*"
+        base-path: /actuator
+      health:
+        show-details: always
+        show-components: always
+    endpoint:
+      health:
+        probes:
+          enabled: true
+
+  # Disable tracing locally unless needed
+  tracing:
+    enabled: false
+
+  # H2 Console for local MySQL debugging (optional)
+  h2:
+    console:
+      enabled: false
+
+stormmarket:
+  jwt:
+    private-key-location: ${STORMMARKET_JWT_PRIVATE_KEY_LOCATION:classpath:jwt/private-key.pem}
+    public-key-location: ${STORMMARKET_JWT_PUBLIC_KEY_LOCATION:classpath:jwt/public-key.pem}
+  file:
+    storage:
+      type: local
+      local:
+        upload-dir: uploads/products
+        base-url: /v1/files
+
+# Local server settings
+server:
+  port: 8080
+  forward-headers-strategy: native
