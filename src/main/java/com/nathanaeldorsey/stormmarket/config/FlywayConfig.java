@@ -8,17 +8,20 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
 /**
- * Flyway configuration with profile-specific migration control.
+ * Flyway configuration with profile-specific migration locations.
  * <p>
- * Production profiles (prod, production) exclude the seed data migration (V27).
- * Demo and local profiles include all migrations including seed data.
+ * Production profiles (prod, production) use only main migrations (V1-V26).
+ * Demo and local profiles include both main and seed migrations (V1-V27).
  * Test profile disables Flyway (uses JPA create-drop).
  */
 @Configuration
 public class FlywayConfig {
 
     @Value("${spring.flyway.locations:classpath:db/migration}")
-    private String[] locations;
+    private String[] mainLocations;
+
+    @Value("${spring.flyway.seed-locations:classpath:db/seed}")
+    private String[] seedLocations;
 
     @Value("${spring.flyway.baseline-on-migrate:true}")
     private boolean baselineOnMigrate;
@@ -27,7 +30,7 @@ public class FlywayConfig {
     private boolean enabled;
 
     /**
-     * Production Flyway bean - excludes seed migration (V27__seed_dev_data.sql)
+     * Production Flyway bean - only runs main migrations (V1-V26), no seed data.
      * Matches both "prod" and "production" profile names.
      */
     @Bean
@@ -35,10 +38,8 @@ public class FlywayConfig {
     public Flyway flywayProd(DataSource dataSource) {
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
-                .locations(locations)
+                .locations(mainLocations)
                 .baselineOnMigrate(baselineOnMigrate)
-                // Exclude seed migration by pattern - only run V1 through V26
-                .ignoreMigrationPatterns("V27*")
                 .load();
 
         if (enabled) {
@@ -48,15 +49,19 @@ public class FlywayConfig {
     }
 
     /**
-     * Non-production Flyway bean - includes all migrations including seed data
+     * Non-production Flyway bean - runs main migrations plus seed data.
      * Matches any profile except prod/production.
      */
     @Bean
     @Profile("!prod & !production")
     public Flyway flywayNonProd(DataSource dataSource) {
+        String[] allLocations = new String[mainLocations.length + seedLocations.length];
+        System.arraycopy(mainLocations, 0, allLocations, 0, mainLocations.length);
+        System.arraycopy(seedLocations, 0, allLocations, mainLocations.length, seedLocations.length);
+
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
-                .locations(locations)
+                .locations(allLocations)
                 .baselineOnMigrate(baselineOnMigrate)
                 .load();
 
