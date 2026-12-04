@@ -4,6 +4,7 @@ import com.nathanaeldorsey.stormmarket.user.User;
 import com.nathanaeldorsey.stormmarket.user.UserMapper;
 import com.nathanaeldorsey.stormmarket.user.UserRepository;
 import com.nathanaeldorsey.stormmarket.user.UserResponse;
+import jakarta.transaction.Transactional;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -13,7 +14,11 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Instant;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +26,7 @@ import java.security.interfaces.RSAPublicKey;
  * Handles user authentication: login validation, JWT token generation, and token refresh.
  * Validates credentials against stored user records, checks account activation status,
  * and issues signed JWT access/refresh tokens upon successful login.
+ * Implements refresh token rotation with server-side storage and invalidation.
  */
 public class AuthService {
 
@@ -29,9 +35,11 @@ public class AuthService {
     private final UserMapper userMapper;
     private final JwtService jwtService;
     private final RSAPublicKey rsaPublicKey;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     /**
      * Authenticates a user and issues JWT access and refresh tokens.
+     * Stores the refresh token hash for rotation tracking.
      *
      * @param request the login credentials (username and password)
      * @return the login response containing the JWT access token and user profile
@@ -48,8 +56,13 @@ public class AuthService {
         if (!user.isActive()) {
             throw new DisabledException("Account is deactivated");
         }
+
         String accessToken = jwtService.generateAccessToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
+
+        // Store refresh token hash
+        storeRefreshToken(user.getId(), refreshToken);
+
         LoginResponse response = new LoginResponse();
         response.setToken(accessToken);
         response.setRefreshToken(refreshToken);
@@ -73,11 +86,13 @@ public class AuthService {
 
     /**
      * Refreshes the access token using a valid refresh token.
+     * Implements rotation: invalidates the old token, issues new pair.
      *
      * @param refreshToken the refresh token from httpOnly cookie
      * @return new login response with access token and user profile
      * @throws BadCredentialsException if the refresh token is invalid or user is inactive
      */
+    @Transactional
     public LoginResponse refreshToken(String refreshToken) {
         try {
             JwtDecoder decoder = NimbusJwtDecoder.withPublicKey(rsaPublicKey).build();
@@ -97,9 +112,27 @@ public class AuthService {
                 throw new DisabledException("Account is deactivated");
             }
 
-            // Generate new access token (and optionally rotate refresh token)
+            // Verify refresh token exists and is valid in database
+            String tokenHash = hashToken(refreshToken);
+            RefreshToken storedToken = refreshTokenRepository
+                    .findByTokenHash(tokenHash)
+                    .orElseThrow(() -> new BadCredentialsException("Refresh token not found"));
+
+            if (!storedToken.isValid()) {
+                throw new BadCredentialsException("Refresh token expired or revoked");
+            }
+
+            // Revoke the old token (rotation)
+            storedToken.revoke("rotated");
+            storedToken.setReplacedByTokenHash(hashToken(jwtService.generateRefreshToken(user)));
+            refreshTokenRepository.save(storedToken);
+
+            // Generate new token pair
             String newAccessToken = jwtService.generateAccessToken(user);
             String newRefreshToken = jwtService.generateRefreshToken(user);
+
+            // Store new refresh token
+            storeRefreshToken(user.getId(), newRefreshToken);
 
             LoginResponse response = new LoginResponse();
             response.setToken(newAccessToken);
@@ -112,6 +145,48 @@ public class AuthService {
             throw e;
         } catch (Exception e) {
             throw new BadCredentialsException("Invalid or expired refresh token");
+        }
+    }
+
+    /**
+     * Revokes all refresh tokens for a user (e.g., on logout, password change).
+     *
+     * @param username the username
+     */
+    @Transactional
+    public void revokeAllUserTokens(String username) {
+        userRepository.findByUsername(username).ifPresent(user -> {
+            refreshTokenRepository.revokeAllForUser(user.getId(), Instant.now(), "user_logout");
+        });
+    }
+
+    /**
+     * Stores a refresh token hash in the database.
+     */
+    private void storeRefreshToken(Long userId, String refreshToken) {
+        RefreshToken token = new RefreshToken();
+        token.setTokenHash(hashToken(refreshToken));
+        token.setUserId(userId);
+        token.setExpiresAt(Instant.now().plusSeconds(jwtService.getRefreshTokenExpirySeconds()));
+        refreshTokenRepository.save(token);
+    }
+
+    /**
+     * Computes SHA-256 hash of a token for storage.
+     */
+    private String hashToken(String token) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) hexString.append('0');
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to hash token", e);
         }
     }
 }

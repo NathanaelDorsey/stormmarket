@@ -42,10 +42,11 @@ export interface ProductResponse {
   price: number;
   stockQuantity: number;
   imageUrl?: string;
-  active: boolean;
+  isActive: boolean; // Backend uses isActive
   categories: CategoryResponse[];
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  version?: number;
 }
 
 export interface ProductRequest {
@@ -55,6 +56,7 @@ export interface ProductRequest {
   stockQuantity: number;
   imageUrl?: string;
   categoryIds: number[];
+  active?: boolean; // For admin import
 }
 
 export interface ProductSearchRequest {
@@ -110,12 +112,14 @@ export interface CategoryRequest {
 
 // ===== Cart =====
 export interface CartItemResponse {
+  id: number;
+  cartId: number;
   productId: number;
   productName: string;
   productPrice: number;
   productImageUrl?: string;
   quantity: number;
-  subtotal: number;
+  // Backend doesn't return subtotal in cart items
 }
 
 export interface CartResponse {
@@ -124,8 +128,8 @@ export interface CartResponse {
   items: CartItemResponse[];
   couponCode?: string;
   discountAmount: number;
-  subtotal: number;
-  total: number;
+  // Backend calculates subtotal/total from items
+  // We'll compute on frontend
 }
 
 export interface AddToCartRequest {
@@ -141,6 +145,8 @@ export interface UpdateCartItemRequest {
 export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED' | 'REFUNDED';
 
 export interface OrderItemResponse {
+  id: number;
+  orderId: number;
   productId: number;
   productName: string;
   productPrice: number;
@@ -151,17 +157,19 @@ export interface OrderItemResponse {
 export interface OrderResponse {
   id: number;
   userId?: number;
-  guestEmail?: string;
-  items: OrderItemResponse[];
-  status: OrderStatus;
+  status: OrderStatus; // Backend uses 'status' not 'orderStatus'
   shippingAddress: string;
   shippingPhone: string;
   subtotal: number;
   discountAmount: number;
   total: number;
   couponCode?: string;
-  createdAt: string;
-  updatedAt: string;
+  guestEmail?: string;
+  guestFirstName?: string;
+  guestLastName?: string;
+  items: OrderItemResponse[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PlaceOrderRequest {

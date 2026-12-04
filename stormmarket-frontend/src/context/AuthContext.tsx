@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UserResponse, LoginResponse } from '../types/api';
-import { authApi } from '../api/client';
+import { authApi, setAuthToken, getAccessToken } from '../api/client';
 
 interface AuthContextType {
   user: UserResponse | null;
@@ -28,7 +28,7 @@ const USER_QUERY_KEY = ['auth', 'user'] as const;
 
 // Helper to call /auth/me with current auth token
 async function fetchCurrentUser(): Promise<UserResponse> {
-  const response = await fetch('/v1/auth/me', {
+  const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/v1/auth/me`, {
     credentials: 'include',
     headers: {
       'Authorization': `Bearer ${getAccessToken()}`,
@@ -40,51 +40,75 @@ async function fetchCurrentUser(): Promise<UserResponse> {
   return response.json();
 }
 
-// Access token getter (from apiClient closure)
-let currentAccessToken: string | null = null;
-export function getAccessToken(): string | null {
-  return currentAccessToken;
-}
-export function setAuthToken(token: string | null) {
-  currentAccessToken = token;
+// Attempt to refresh token and fetch user on startup
+async function hydrateAuth(): Promise<UserResponse | null> {
+  try {
+    // First try to refresh the access token using the refresh cookie
+    const refreshResp = await fetch(`${import.meta.env.VITE_API_URL || ''}/v1/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (refreshResp.ok) {
+      const data = await refreshResp.json();
+      if (data.token) {
+        // Token refreshed, now fetch user
+        const user = await fetchCurrentUser();
+        return user;
+      }
+    }
+    // Refresh failed, try to fetch user with existing token (if any)
+    const token = getAccessToken();
+    if (token) {
+      const user = await fetchCurrentUser();
+      return user;
+    }
+  } catch {
+    // Ignore errors, will return null
+  }
+  return null;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserResponse | null>(null);
+  const [isHydrating, setIsHydrating] = useState(true);
   const queryClient = useQueryClient();
 
-  // Load user from sessionStorage on init, then hydrate from /auth/me
+  // Hydrate auth state on mount
   useEffect(() => {
-    const storedUser = sessionStorage.getItem('stormmarket_user');
-    if (storedUser) {
-      try {
-        const parsed = JSON.parse(storedUser);
-        setUser(parsed);
-        // Hydrate with fresh data from server
-        fetchCurrentUser()
-          .then(freshUser => {
-            setUser(freshUser);
-            sessionStorage.setItem('stormmarket_user', JSON.stringify(freshUser));
-          })
-          .catch(() => {
-            // Token expired or invalid, clear storage
-            setUser(null);
-            sessionStorage.removeItem('stormmarket_user');
-          });
-      } catch {
-        sessionStorage.removeItem('stormmarket_user');
-      }
-    }
+    hydrateAuth()
+      .then(hydratedUser => {
+        if (hydratedUser) {
+          setUser(hydratedUser);
+          sessionStorage.setItem('stormmarket_user', JSON.stringify(hydratedUser));
+        } else {
+          // No valid session, check sessionStorage as fallback
+          const storedUser = sessionStorage.getItem('stormmarket_user');
+          if (storedUser) {
+            try {
+              const parsed = JSON.parse(storedUser);
+              setUser(parsed);
+            } catch {
+              sessionStorage.removeItem('stormmarket_user');
+            }
+          }
+        }
+        setIsHydrating(false);
+      })
+      .catch(() => {
+        setIsHydrating(false);
+      });
   }, []);
 
   // Persist user to sessionStorage
   useEffect(() => {
-    if (user) {
-      sessionStorage.setItem('stormmarket_user', JSON.stringify(user));
-    } else {
-      sessionStorage.removeItem('stormmarket_user');
+    if (!isHydrating) {
+      if (user) {
+        sessionStorage.setItem('stormmarket_user', JSON.stringify(user));
+      } else {
+        sessionStorage.removeItem('stormmarket_user');
+      }
     }
-  }, [user]);
+  }, [user, isHydrating]);
 
   const loginMutation = useMutation({
     mutationFn: (credentials: { username: string; password: string }) =>
@@ -118,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await fetch('/v1/auth/logout', {
+      await fetch(`${import.meta.env.VITE_API_URL || ''}/v1/auth/logout`, {
         method: 'POST',
         credentials: 'include',
       });
@@ -167,7 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value: AuthContextType = {
     user,
-    isLoading: loginMutation.isPending || registerMutation.isPending,
+    isLoading: isHydrating || loginMutation.isPending || registerMutation.isPending,
     isAuthenticated: !!user,
     login,
     register,

@@ -78,7 +78,14 @@ export function CheckoutPage() {
         guestAddress: formData.address,
       });
     } else {
-      placeOrderMutation.mutate();
+      // For authenticated users, pass shipping info to backend
+      placeOrderMutation.mutate({
+        guestEmail: formData.email,
+        guestFirstName: formData.firstName,
+        guestLastName: formData.lastName,
+        guestPhone: formData.phone,
+        guestAddress: formData.address,
+      });
     }
   };
 
@@ -86,6 +93,7 @@ export function CheckoutPage() {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  // Allow guest checkout without redirecting to login
   if (!isAuthenticated && !isGuest) {
     return (
       <div className="empty-state card">
@@ -119,6 +127,14 @@ export function CheckoutPage() {
       </div>
     );
   }
+
+  // Compute totals from items
+  const computeSubtotal = (items: any[]) =>
+    items.reduce((sum, item) => sum + item.productPrice * item.quantity, 0);
+
+  const subtotal = cartData ? computeSubtotal(cartData.items) : 0;
+  const discountAmount = cartData?.discountAmount ?? 0;
+  const total = subtotal - discountAmount;
 
   return (
     <div className="checkout-page">
@@ -187,21 +203,6 @@ export function CheckoutPage() {
                   disabled={placeOrderMutation.isPending}
                 />
               </div>
-
-              <div className="form-group">
-                <label htmlFor="address" className="form-label">Address *</label>
-                <textarea
-                  id="address"
-                  name="address"
-                  className="form-input"
-                  value={formData.address}
-                  onChange={handleChange}
-                  rows={3}
-                  required
-                  disabled={placeOrderMutation.isPending}
-                  placeholder="Street address, city, state, ZIP"
-                />
-              </div>
             </form>
           </section>
 
@@ -209,9 +210,9 @@ export function CheckoutPage() {
             <h2 className="checkout-section-title">Shipping Address</h2>
             <form onSubmit={handleSubmit}>
               <div className="form-group">
-                <label htmlFor="address2" className="form-label">Address * (same as above)</label>
+                <label htmlFor="address" className="form-label">Address *</label>
                 <textarea
-                  id="address2"
+                  id="address"
                   name="address"
                   className="form-input"
                   value={formData.address}
@@ -238,7 +239,7 @@ export function CheckoutPage() {
             className="btn btn-primary btn-lg w-full mt-4"
             disabled={placeOrderMutation.isPending}
           >
-            {placeOrderMutation.isPending ? 'Processing...' : `Place Order - $${cartData!.total.toFixed(2)}`}
+            {placeOrderMutation.isPending ? 'Processing...' : `Place Order - $${total.toFixed(2)}`}
           </button>
         </div>
 
@@ -255,26 +256,26 @@ export function CheckoutPage() {
                       Qty: {item.quantity} × ${item.productPrice.toFixed(2)}
                     </div>
                   </div>
-                  <div style={{ fontWeight: 500 }}>${item.subtotal.toFixed(2)}</div>
+                  <div style={{ fontWeight: 500 }}>${(item.productPrice * item.quantity).toFixed(2)}</div>
                 </div>
               ))}
             </div>
 
             <div className="summary-row">
               <span>Subtotal ({cartData!.items.length} items)</span>
-              <span>${cartData!.subtotal.toFixed(2)}</span>
+              <span>${subtotal.toFixed(2)}</span>
             </div>
 
-            {cartData!.discountAmount > 0 && (
+            {discountAmount > 0 && (
               <div className="summary-row" style={{ color: 'var(--color-success)' }}>
                 <span>Discount ({cartData!.couponCode})</span>
-                <span>-${cartData!.discountAmount.toFixed(2)}</span>
+                <span>-${discountAmount.toFixed(2)}</span>
               </div>
             )}
 
             <div className="summary-row total">
               <span>Total</span>
-              <span>${cartData!.total.toFixed(2)}</span>
+              <span>${total.toFixed(2)}</span>
             </div>
 
             <form id="checkout-form" onSubmit={handleSubmit} style={{ marginTop: '1rem' }}>
@@ -283,7 +284,7 @@ export function CheckoutPage() {
                 className="btn btn-primary btn-lg w-full"
                 disabled={placeOrderMutation.isPending}
               >
-                {placeOrderMutation.isPending ? 'Processing...' : `Place Order - $${cartData!.total.toFixed(2)}`}
+                {placeOrderMutation.isPending ? 'Processing...' : `Place Order - $${total.toFixed(2)}`}
               </button>
             </form>
           </div>

@@ -63,8 +63,8 @@ export function ProductListPage() {
                 <Link
                   to={`/products/${product.id}`}
                   className="btn btn-primary"
-                  aria-disabled={product.stockQuantity === 0 || !product.active}
-                  style={{ pointerEvents: product.stockQuantity === 0 || !product.active ? 'none' : 'auto', opacity: product.stockQuantity === 0 || !product.active ? 0.6 : 1 }}
+                  aria-disabled={product.stockQuantity === 0 || !product.isActive}
+                  style={{ pointerEvents: product.stockQuantity === 0 || !product.isActive ? 'none' : 'auto', opacity: product.stockQuantity === 0 || !product.isActive ? 0.6 : 1 }}
                 >
                   View Details
                 </Link>

@@ -91,7 +91,7 @@ export function OrderDetailPage() {
             {orderData.status}
           </span>
           <p style={{ margin: '0.5rem 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-            Placed {formatDate(orderData.createdAt)}
+            Placed {formatDate(orderData.createdAt || '')}
           </p>
         </div>
       </header>
@@ -155,7 +155,7 @@ export function OrderDetailPage() {
             </div>
           </div>
 
-          {orderData.updatedAt !== orderData.createdAt && (
+          {orderData.updatedAt && orderData.updatedAt !== orderData.createdAt && (
             <>
               <div className="card-header" style={{ marginTop: '1.5rem' }}>Timeline</div>
               <div className="card-body">

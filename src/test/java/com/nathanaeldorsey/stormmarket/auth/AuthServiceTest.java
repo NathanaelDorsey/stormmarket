@@ -39,11 +39,14 @@ class AuthServiceTest {
     @Mock
     private RSAPublicKey rsaPublicKey;
 
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, passwordEncoder, userMapper, jwtService, rsaPublicKey);
+        authService = new AuthService(userRepository, passwordEncoder, userMapper, jwtService, rsaPublicKey, refreshTokenRepository);
     }
 
     @Test
@@ -74,6 +77,7 @@ class AuthServiceTest {
         assertEquals("jwt-refresh-token", response.getRefreshToken());
         assertEquals("alice", response.getUser().getUsername());
         verify(userRepository).findByUsername("alice");
+        verify(refreshTokenRepository).save(any());
     }
 
     @Test
