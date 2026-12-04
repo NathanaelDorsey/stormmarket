@@ -67,7 +67,7 @@ class AuthServiceTest {
         when(userRepository.findByUsername("alice")).thenReturn(java.util.Optional.of(user));
         when(passwordEncoder.matches("secret123", "encoded")).thenReturn(true);
         when(jwtService.generateAccessToken(user)).thenReturn("jwt-access-token");
-        when(jwtService.generateRefreshToken(user)).thenReturn("jwt-refresh-token");
+        when(jwtService.generateRefreshToken(any(), anyString())).thenReturn("jwt-refresh-token");
         when(userMapper.toResponse(user)).thenReturn(userResponse);
 
         LoginResponse response = authService.login(request);

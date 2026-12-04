@@ -12,7 +12,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.web.bind.annotation.*;
+
+import java.security.interfaces.RSAPublicKey;
 
 import java.time.Duration;
 
@@ -28,6 +33,7 @@ import java.time.Duration;
 public class AuthController {
     private final UserService userService;
     private final AuthService authService;
+    private final RSAPublicKey rsaPublicKey;
     private final ObservabilityConfig.StormMarketMetrics metrics;
 
     /**
@@ -125,15 +131,34 @@ public class AuthController {
 
     /**
      * Logs out the user by clearing the refresh token cookie and revoking all tokens.
+     * Works with either Authorization header or refresh token cookie.
      *
-     * @param authentication the current authenticated user's security context
+     * @param authentication the current authenticated user's security context (optional)
+     * @param refreshToken   the refresh token from httpOnly cookie (optional)
      * @param response       the HTTP response to clear cookie
      * @return empty OK response
      */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(Authentication authentication, HttpServletResponse response) {
+    public ResponseEntity<Void> logout(
+            Authentication authentication,
+            @CookieValue(name = "refresh_token", required = false) String refreshToken,
+            HttpServletResponse response) {
+
+        // Try to get username from authentication first
         if (authentication != null && authentication.isAuthenticated()) {
             authService.revokeAllUserTokens(authentication.getName());
+        } else if (refreshToken != null && !refreshToken.isBlank()) {
+            // Fallback: extract user from refresh token cookie
+            try {
+                JwtDecoder decoder = NimbusJwtDecoder.withPublicKey(rsaPublicKey).build();
+                Jwt jwt = decoder.decode(refreshToken);
+                if ("refresh".equals(jwt.getClaim("type"))) {
+                    String username = jwt.getSubject();
+                    authService.revokeAllUserTokens(username);
+                }
+            } catch (Exception e) {
+                // Ignore - we'll still clear the cookie
+            }
         }
         clearRefreshTokenCookie(response);
         return ResponseEntity.ok().build();

@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Represents a stored refresh token for rotation and revocation.
@@ -19,6 +20,9 @@ public class RefreshToken {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(nullable = false, unique = true, length = 36)
+    private String tokenId; // Unique token identifier (jti claim)
 
     @Column(nullable = false, unique = true, length = 512)
     private String tokenHash; // SHA-256 hash of the refresh token
@@ -44,6 +48,10 @@ public class RefreshToken {
     @Column
     private String replacedByTokenHash; // Hash of the new token that replaced this one
 
+    @Version
+    @Column(nullable = false)
+    private Long version = 0L; // Optimistic locking for concurrent refresh protection
+
     /**
      * Checks if the refresh token is valid (not expired, not revoked).
      */
@@ -58,5 +66,12 @@ public class RefreshToken {
         this.revoked = true;
         this.revokedAt = Instant.now();
         this.revokedReason = reason;
+    }
+
+    /**
+     * Generates a new unique token ID.
+     */
+    public static String generateTokenId() {
+        return UUID.randomUUID().toString();
     }
 }

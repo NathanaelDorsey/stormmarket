@@ -42,7 +42,7 @@ export interface ProductResponse {
   price: number;
   stockQuantity: number;
   imageUrl?: string;
-  isActive: boolean; // Backend uses isActive
+  active: boolean; // Backend uses 'active' (not isActive)
   categories: CategoryResponse[];
   createdAt?: string;
   updatedAt?: string;

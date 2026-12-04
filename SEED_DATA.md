@@ -4,7 +4,7 @@ This project supports **three distinct database environments** with profile-base
 
 | Environment | Profile | Database | Seed Data | Use Case |
 |-------------|---------|----------|-----------|----------|
-| **Production** | `prod` | `stormmarket` (MySQL) | ❌ **Never** | Live customer data |
+| **Production** | `prod` / `production` | `stormmarket` (MySQL) | ❌ **Never** | Live customer data |
 | **Demo/Staging** | `demo` | `stormmarket_demo` (MySQL) | ✅ Yes | Demos, QA, stakeholder reviews |
 | **Local Dev** | `local` (default) | `stormmarket_local` (MySQL) | ✅ Yes | Daily development |
 | **Test (CI)** | `test` | H2 (in-memory) | Via API | Automated tests only |
@@ -26,7 +26,6 @@ docker-compose up -d mysql-local
 
 ### 2. Run Application
 ```bash
-# Terminal 1: Backend
 # Local development (default profile = local)
 ./mvnw spring-boot:run
 
@@ -35,6 +34,8 @@ docker-compose up -d mysql-local
 
 # Production
 ./mvnw spring-boot:run -Dspring.profiles.active=prod
+# or
+SPRING_PROFILES_ACTIVE=production ./mvnw spring-boot:run
 ```
 
 ### 3. Start Frontend (Optional)
@@ -94,14 +95,15 @@ curl http://localhost:5173/v1/products
 
 ```
 src/main/resources/
-├── application.yaml           # Common config (all profiles)
-├── application-local.yaml     # Local dev (seed data ON)
-├── application-demo.yaml      # Demo/staging (seed data ON)
-├── application-prod.yaml      # Production (seed data OFF)
-├── application-test.yaml      # CI tests (H2, no Flyway)
+├── application.yaml              # Common config (all profiles)
+├── application-local.yaml        # Local dev (seed data ON)
+├── application-demo.yaml         # Demo/staging (seed data ON)
+├── application-prod.yaml         # Production (seed data OFF)
+├── application-test.yaml         # CI tests (H2, no Flyway)
 └── db/migration/
     ├── V1__create_users.sql ... V25__add_coupon_code_to_carts_and_orders.sql
-    └── V99__seed_dev_data.sql  # ← Only runs in local/demo profiles
+    ├── V26__add_description_and_parent_to_categories.sql  # Schema enhancement
+    └── V27__seed_dev_data.sql   # ← Seed data (runs in local/demo only)
 ```
 
 ---
@@ -111,14 +113,14 @@ src/main/resources/
 The `FlywayConfig.java` creates profile-specific Flyway beans:
 
 ```java
-@Profile("prod")
-@Bean Flyway flywayProd() { ... .ignoreMigrationPatterns("V99*") ... }
+@Profile({"prod", "production"})
+@Bean Flyway flywayProd() { ... .ignoreMigrationPatterns("V27*") ... }
 
-@Profile("!prod")
-@Bean Flyway flywayNonProd() { ... includes V99 ... }
+@Profile("!prod & !production")
+@Bean Flyway flywayNonProd() { ... includes V27 ... }
 ```
 
-**Result**: V99 migration runs in `local` and `demo`, but **never in `prod`**.
+**Result**: V27 migration runs in `local` and `demo`, but **never in `prod`/`production`**.
 
 ---
 
@@ -158,7 +160,7 @@ If you need to run seed migration manually against an existing database:
 
 ---
 
-## Data Summary (Seed Migration V99)
+## Data Summary (Seed Migration V27)
 
 | Entity | Count |
 |--------|-------|
@@ -174,21 +176,19 @@ If you need to run seed migration manually against an existing database:
 
 ---
 
-## Auth Endpoints (Seed Data Aware)
+## Migration History
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/v1/auth/register` | POST | Create new user |
-| `/v1/auth/login` | POST | Login, returns access token, sets httpOnly refresh cookie |
-| `/v1/auth/me` | GET | Get current user profile (requires Bearer token) |
-| `/v1/auth/refresh` | POST | Rotate access + refresh tokens (uses httpOnly cookie) |
-| `/v1/auth/logout` | POST | Clear refresh cookie |
+| Version | Description |
+|---------|-------------|
+| V1-V25 | Core schema migrations |
+| **V26** | Add `description` and `parent_id` to categories (for seed data) |
+| **V27** | Seed development data (excluded in prod) |
 
 ---
 
 ## Production Deployment Checklist
 
-- [ ] Set `SPRING_PROFILES_ACTIVE=prod`
+- [ ] Set `SPRING_PROFILES_ACTIVE=prod` or `production`
 - [ ] Configure `STORMMARKET_DB_URL` to production MySQL
 - [ ] Configure JWT keys via `STORMMARKET_JWT_PRIVATE_KEY_LOCATION` / `PUBLIC`
 - [ ] Configure S3 file storage via `STORMMARKET_FILE_STORAGE_TYPE=s3`

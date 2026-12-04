@@ -26,6 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.validation.Valid;
 
 @Service
 @RequiredArgsConstructor
@@ -110,24 +111,24 @@ public class OrderService {
         return order;
     }
 
-    private Order createGuestOrder(GuestCheckoutRequest guestRequest) {
+    private Order createGuestOrder(CheckoutRequest checkoutRequest) {
         Order order = new Order();
         order.setUser(null); // Guest order - no user
         order.setTotal(BigDecimal.ZERO); // Will be calculated from items
         order.setStatus(OrderStatus.PENDING);
 
-        // Create shipping address from guest request
+        // Create shipping address from checkout request
         ShippingAddress shippingAddress = new ShippingAddress();
-        shippingAddress.setFirstName(guestRequest.getFirstName());
-        shippingAddress.setLastName(guestRequest.getLastName());
-        shippingAddress.setEmail(guestRequest.getEmail());
-        shippingAddress.setPhone(guestRequest.getPhone());
-        shippingAddress.setAddressLine1(guestRequest.getAddressLine1());
-        shippingAddress.setAddressLine2(guestRequest.getAddressLine2());
-        shippingAddress.setCity(guestRequest.getCity());
-        shippingAddress.setState(guestRequest.getState());
-        shippingAddress.setPostalCode(guestRequest.getPostalCode());
-        shippingAddress.setCountry(guestRequest.getCountry());
+        shippingAddress.setFirstName(checkoutRequest.getFirstName());
+        shippingAddress.setLastName(checkoutRequest.getLastName());
+        shippingAddress.setEmail(checkoutRequest.getEmail());
+        shippingAddress.setPhone(checkoutRequest.getPhone());
+        shippingAddress.setAddressLine1(checkoutRequest.getAddressLine1());
+        shippingAddress.setAddressLine2(checkoutRequest.getAddressLine2());
+        shippingAddress.setCity(checkoutRequest.getCity());
+        shippingAddress.setState(checkoutRequest.getState());
+        shippingAddress.setPostalCode(checkoutRequest.getPostalCode());
+        shippingAddress.setCountry(checkoutRequest.getCountry());
         order.setShippingAddress(shippingAddress);
 
         return order;
@@ -138,14 +139,14 @@ public class OrderService {
      * For authenticated users, reserves stock and creates a payment intent.
      * For guests, creates the order directly from the provided request.
      *
-     * @param userId       the authenticated user's ID, or null for guest checkout
-     * @param guestRequest the guest checkout details (required when userId is null)
+     * @param userId         the authenticated user's ID, or null for guest checkout
+     * @param checkoutRequest the checkout details (shipping info for both auth and guest)
      * @return the placed order response
      * @throws IllegalArgumentException if guest checkout is missing its request
      * @throws IllegalStateException    if the cart is empty, stock is insufficient, or a product is inactive
      */
     @Transactional
-    public OrderResponse placeOrder(Long userId, GuestCheckoutRequest guestRequest) {
+    public OrderResponse placeOrder(Long userId, @Valid CheckoutRequest checkoutRequest) {
         if (userId != null) {
             // Authenticated user checkout
             User user = getUserForCheckout(userId);
@@ -171,6 +172,22 @@ public class OrderService {
             }
 
             Order order = createOrder(user, cart);
+            
+            // Apply shipping info from checkout request if provided
+            if (checkoutRequest != null && checkoutRequest.getEmail() != null) {
+                ShippingAddress shippingAddress = new ShippingAddress();
+                shippingAddress.setFirstName(checkoutRequest.getFirstName());
+                shippingAddress.setLastName(checkoutRequest.getLastName());
+                shippingAddress.setEmail(checkoutRequest.getEmail());
+                shippingAddress.setPhone(checkoutRequest.getPhone());
+                shippingAddress.setAddressLine1(checkoutRequest.getAddressLine1());
+                shippingAddress.setAddressLine2(checkoutRequest.getAddressLine2());
+                shippingAddress.setCity(checkoutRequest.getCity());
+                shippingAddress.setState(checkoutRequest.getState());
+                shippingAddress.setPostalCode(checkoutRequest.getPostalCode());
+                shippingAddress.setCountry(checkoutRequest.getCountry());
+                order.setShippingAddress(shippingAddress);
+            }
 
             // Save the order first so we have an ID for the payment intent.
             Order savedOrder = orderRepository.save(order);
@@ -186,13 +203,13 @@ public class OrderService {
 
             return orderMapper.toResponse(savedOrder);
         } else {
-            // Guest checkout - requires guestRequest
-            if (guestRequest == null) {
-                throw new IllegalArgumentException("Guest checkout request is required for unauthenticated orders");
+            // Guest checkout - requires checkoutRequest with shipping info
+            if (checkoutRequest == null || checkoutRequest.getEmail() == null) {
+                throw new IllegalArgumentException("Guest checkout request with shipping info is required for unauthenticated orders");
             }
 
-            // Create order directly from guest request (guests don't have carts)
-            Order order = createGuestOrder(guestRequest);
+            // Create order directly from checkout request (guests don't have carts)
+            Order order = createGuestOrder(checkoutRequest);
 
             // Save the order first so we have an ID for the payment intent.
             Order savedOrder = orderRepository.save(order);

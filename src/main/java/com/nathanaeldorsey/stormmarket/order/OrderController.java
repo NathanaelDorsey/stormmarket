@@ -34,14 +34,14 @@ public class OrderController {
     @PostMapping
     public ResponseEntity<OrderResponse> placeOrder(
             Authentication authentication,
-            @Valid @RequestBody(required = false) GuestCheckoutRequest guestRequest) {
+            @Valid @RequestBody(required = false) CheckoutRequest checkoutRequest) {
         Timer.Sample timer = metrics.startOrderProcessingTimer();
         Long userId = null;
         if (authentication != null && authentication.isAuthenticated()) {
             userId = getUser(authentication).getId();
         }
         try {
-            OrderResponse response = orderService.placeOrder(userId, guestRequest);
+            OrderResponse response = orderService.placeOrder(userId, checkoutRequest);
             metrics.incrementOrdersCreated();
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (Exception e) {

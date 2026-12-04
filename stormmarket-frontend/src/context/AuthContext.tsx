@@ -40,32 +40,35 @@ async function fetchCurrentUser(): Promise<UserResponse> {
   return response.json();
 }
 
+// Shared refresh function used by both startup and interceptor
+async function doRefresh(): Promise<string | null> {
+  const refreshResp = await fetch(`${import.meta.env.VITE_API_URL || ''}/v1/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  if (!refreshResp.ok) {
+    return null;
+  }
+  const data = await refreshResp.json();
+  return data.token ?? null;
+}
+
 // Attempt to refresh token and fetch user on startup
 async function hydrateAuth(): Promise<UserResponse | null> {
   try {
     // First try to refresh the access token using the refresh cookie
-    const refreshResp = await fetch(`${import.meta.env.VITE_API_URL || ''}/v1/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (refreshResp.ok) {
-      const data = await refreshResp.json();
-      if (data.token) {
-        // Token refreshed, now fetch user
-        const user = await fetchCurrentUser();
-        return user;
-      }
-    }
-    // Refresh failed, try to fetch user with existing token (if any)
-    const token = getAccessToken();
+    const token = await doRefresh();
     if (token) {
+      // IMPORTANT: Set the token before fetching user
+      setAuthToken(token);
       const user = await fetchCurrentUser();
       return user;
     }
+    // No token available, session is invalid
+    return null;
   } catch {
-    // Ignore errors, will return null
+    return null;
   }
-  return null;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -81,20 +84,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(hydratedUser);
           sessionStorage.setItem('stormmarket_user', JSON.stringify(hydratedUser));
         } else {
-          // No valid session, check sessionStorage as fallback
-          const storedUser = sessionStorage.getItem('stormmarket_user');
-          if (storedUser) {
-            try {
-              const parsed = JSON.parse(storedUser);
-              setUser(parsed);
-            } catch {
-              sessionStorage.removeItem('stormmarket_user');
-            }
-          }
+          // No valid session - clear any stale cached user
+          sessionStorage.removeItem('stormmarket_user');
         }
         setIsHydrating(false);
       })
       .catch(() => {
+        sessionStorage.removeItem('stormmarket_user');
         setIsHydrating(false);
       });
   }, []);
@@ -142,9 +138,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
+      const token = getAccessToken();
       await fetch(`${import.meta.env.VITE_API_URL || ''}/v1/auth/logout`, {
         method: 'POST',
         credentials: 'include',
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
       });
     },
   });
