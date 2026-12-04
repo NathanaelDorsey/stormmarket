@@ -6,8 +6,7 @@ import type { paths } from './schema';
 
 // Token storage (shared with AuthContext)
 let currentAccessToken: string | null = null;
-let isRefreshing = false;
-let refreshPromise: Promise<string> | null = null;
+let sharedRefreshPromise: Promise<string | null> | null = null;
 
 // API base URL from environment (defaults to Vite proxy in dev)
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
@@ -18,6 +17,27 @@ export function getAccessToken(): string | null {
 
 export function setAuthToken(token: string | null) {
   currentAccessToken = token;
+}
+
+// Shared refresh function - single source of truth for token refresh
+async function doRefresh(): Promise<string | null> {
+  if (sharedRefreshPromise) {
+    return sharedRefreshPromise;
+  }
+  sharedRefreshPromise = (async () => {
+    const refreshResp = await fetch(`${API_BASE_URL}/v1/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (!refreshResp.ok) {
+      return null;
+    }
+    const data = await refreshResp.json();
+    return data.token ?? null;
+  })().finally(() => {
+    sharedRefreshPromise = null;
+  });
+  return sharedRefreshPromise;
 }
 
 // Create the typed client
@@ -42,34 +62,21 @@ apiClient.use({
 apiClient.use({
   async onResponse({ response, request }) {
     if (response.status === 401 && !request.url.includes('/auth/')) {
-      if (!isRefreshing) {
-        isRefreshing = true;
-        refreshPromise = (async () => {
-          const refreshResp = await fetch(`${API_BASE_URL}/v1/auth/refresh`, {
-            method: 'POST',
-            credentials: 'include',
-          });
-          if (!refreshResp.ok) {
-            throw new Error('Refresh failed');
-          }
-          const data = await refreshResp.json();
-          setAuthToken(data.token);
-          return data.token;
-        })().finally(() => {
-          isRefreshing = false;
-          refreshPromise = null;
+      // Clone the request BEFORE any fetch has consumed the body
+      const clonedRequest = request.clone();
+      const token = await doRefresh();
+      if (token) {
+        // Retry with new token
+        clonedRequest.headers.set('Authorization', `Bearer ${token}`);
+        return fetch(clonedRequest.url, {
+          method: clonedRequest.method,
+          headers: clonedRequest.headers,
+          body: clonedRequest.body,
+          credentials: 'include',
         });
       }
-      await refreshPromise;
-      // Clone request and retry with new token (body can only be consumed once)
-      const clonedRequest = request.clone();
-      clonedRequest.headers.set('Authorization', `Bearer ${currentAccessToken}`);
-      return fetch(clonedRequest.url, {
-        method: clonedRequest.method,
-        headers: clonedRequest.headers,
-        body: clonedRequest.body,
-        credentials: 'include',
-      });
+      // Refresh failed - let the 401 propagate
+      return response;
     }
   },
 });

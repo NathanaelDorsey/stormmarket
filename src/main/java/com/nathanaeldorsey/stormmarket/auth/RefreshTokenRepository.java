@@ -16,6 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
     /**
+     * Finds a refresh token by its unique token ID (jti).
+     *
+     * @param tokenId the unique token identifier (jti claim)
+     * @return the refresh token if found
+     */
+    Optional<RefreshToken> findByTokenId(String tokenId);
+
+    /**
      * Finds a refresh token by its SHA-256 hash.
      *
      * @param tokenHash the SHA-256 hash of the refresh token

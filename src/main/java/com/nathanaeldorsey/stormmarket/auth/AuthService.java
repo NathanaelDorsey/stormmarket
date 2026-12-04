@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -26,7 +27,8 @@ import java.util.Optional;
  * Handles user authentication: login validation, JWT token generation, and token refresh.
  * Validates credentials against stored user records, checks account activation status,
  * and issues signed JWT access/refresh tokens upon successful login.
- * Implements refresh token rotation with server-side storage and invalidation.
+ * Implements refresh token rotation with server-side storage, unique token IDs (jti),
+ * and optimistic locking to prevent race conditions.
  */
 public class AuthService {
 
@@ -39,7 +41,7 @@ public class AuthService {
 
     /**
      * Authenticates a user and issues JWT access and refresh tokens.
-     * Stores the refresh token hash for rotation tracking.
+     * Stores the refresh token hash with its unique token ID (jti) for rotation tracking.
      *
      * @param request the login credentials (username and password)
      * @return the login response containing the JWT access token and user profile
@@ -57,11 +59,12 @@ public class AuthService {
             throw new DisabledException("Account is deactivated");
         }
 
+        String tokenId = RefreshToken.generateTokenId();
         String accessToken = jwtService.generateAccessToken(user);
-        String refreshToken = jwtService.generateRefreshToken(user);
+        String refreshToken = jwtService.generateRefreshToken(user, tokenId);
 
-        // Store refresh token hash
-        storeRefreshToken(user.getId(), refreshToken);
+        // Store refresh token with its unique ID
+        storeRefreshToken(user.getId(), tokenId, refreshToken);
 
         LoginResponse response = new LoginResponse();
         response.setToken(accessToken);
@@ -86,7 +89,8 @@ public class AuthService {
 
     /**
      * Refreshes the access token using a valid refresh token.
-     * Implements rotation: invalidates the old token, issues new pair.
+     * Implements rotation with optimistic locking to prevent race conditions:
+     * invalidates the old token, issues new pair with new token ID.
      *
      * @param refreshToken the refresh token from httpOnly cookie
      * @return new login response with access token and user profile
@@ -103,6 +107,12 @@ public class AuthService {
                 throw new BadCredentialsException("Invalid token type");
             }
 
+            // Extract token ID (jti) from the token
+            String tokenId = jwt.getClaimAsString("jti");
+            if (tokenId == null || tokenId.isBlank()) {
+                throw new BadCredentialsException("Invalid token: missing jti");
+            }
+
             String username = jwt.getSubject();
             User user = userRepository
                     .findByUsername(username)
@@ -112,27 +122,43 @@ public class AuthService {
                 throw new DisabledException("Account is deactivated");
             }
 
-            // Verify refresh token exists and is valid in database
-            String tokenHash = hashToken(refreshToken);
+            // Verify refresh token exists and is valid in database using tokenId
             RefreshToken storedToken = refreshTokenRepository
-                    .findByTokenHash(tokenHash)
+                    .findByTokenId(tokenId)
                     .orElseThrow(() -> new BadCredentialsException("Refresh token not found"));
+
+            // Verify the hash matches (protects against token substitution)
+            String tokenHash = hashToken(refreshToken);
+            if (!storedToken.getTokenHash().equals(tokenHash)) {
+                // Token hash mismatch - potential token theft, revoke all user tokens
+                revokeAllUserTokens(username);
+                throw new BadCredentialsException("Invalid token hash");
+            }
 
             if (!storedToken.isValid()) {
                 throw new BadCredentialsException("Refresh token expired or revoked");
             }
 
-            // Revoke the old token (rotation)
+            // Revoke the old token (rotation) - optimistic locking prevents race conditions
             storedToken.revoke("rotated");
-            storedToken.setReplacedByTokenHash(hashToken(jwtService.generateRefreshToken(user)));
-            refreshTokenRepository.save(storedToken);
 
-            // Generate new token pair
+            // Generate new token pair with new token ID
+            String newTokenId = RefreshToken.generateTokenId();
             String newAccessToken = jwtService.generateAccessToken(user);
-            String newRefreshToken = jwtService.generateRefreshToken(user);
+            String newRefreshToken = jwtService.generateRefreshToken(user, newTokenId);
+
+            // Update the old token with the replacement hash
+            storedToken.setReplacedByTokenHash(hashToken(newRefreshToken));
+
+            try {
+                refreshTokenRepository.saveAndFlush(storedToken);
+            } catch (OptimisticLockingFailureException e) {
+                // Another request already rotated this token - treat as used
+                throw new BadCredentialsException("Token already used");
+            }
 
             // Store new refresh token
-            storeRefreshToken(user.getId(), newRefreshToken);
+            storeRefreshToken(user.getId(), newTokenId, newRefreshToken);
 
             LoginResponse response = new LoginResponse();
             response.setToken(newAccessToken);
@@ -144,12 +170,14 @@ public class AuthService {
         } catch (BadCredentialsException | DisabledException e) {
             throw e;
         } catch (Exception e) {
-            throw new BadCredentialsException("Invalid or expired refresh token");
+            // Wrap any unexpected exceptions as BadCredentialsException
+            throw new BadCredentialsException("Invalid or expired refresh token", e);
         }
     }
 
     /**
      * Revokes all refresh tokens for a user (e.g., on logout, password change).
+     * Can be called with or without authentication context.
      *
      * @param username the username
      */
@@ -161,10 +189,22 @@ public class AuthService {
     }
 
     /**
-     * Stores a refresh token hash in the database.
+     * Revokes all refresh tokens for a user by user ID.
+     * Used when the username is not available (e.g., from cookie-only logout).
+     *
+     * @param userId the user ID
      */
-    private void storeRefreshToken(Long userId, String refreshToken) {
+    @Transactional
+    public void revokeAllUserTokensById(Long userId) {
+        refreshTokenRepository.revokeAllForUser(userId, Instant.now(), "user_logout");
+    }
+
+    /**
+     * Stores a refresh token with its unique ID in the database.
+     */
+    private void storeRefreshToken(Long userId, String tokenId, String refreshToken) {
         RefreshToken token = new RefreshToken();
+        token.setTokenId(tokenId);
         token.setTokenHash(hashToken(refreshToken));
         token.setUserId(userId);
         token.setExpiresAt(Instant.now().plusSeconds(jwtService.getRefreshTokenExpirySeconds()));
@@ -178,11 +218,9 @@ public class AuthService {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hexString = new StringBuilder();
+            StringBuilder hexString = new StringBuilder(hash.length * 2);
             for (byte b : hash) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) hexString.append('0');
-                hexString.append(hex);
+                hexString.append(String.format("%02x", b));
             }
             return hexString.toString();
         } catch (Exception e) {

@@ -52,6 +52,7 @@ public class ProductService {
      * @throws ResourceNotFoundException if the product does not exist
      */
     // findById(id) returns Optional<Product>: product or empty. .orElseThrow throws on empty case
+    @Transactional(readOnly = true)
     public ProductResponse getProductById(Long id) {
         return getProduct(id, false);
     }
@@ -63,6 +64,7 @@ public class ProductService {
      * @return the product response
      * @throws ResourceNotFoundException if the product does not exist
      */
+    @Transactional(readOnly = true)
     public ProductResponse getProductByIdForAdmin(Long id) {
         return getProduct(id, true);
     }

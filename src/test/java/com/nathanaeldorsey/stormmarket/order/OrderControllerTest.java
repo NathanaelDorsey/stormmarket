@@ -74,7 +74,7 @@ class OrderControllerTest {
         response.setOrderStatus(OrderStatus.PENDING);
 
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
-        when(orderService.placeOrder(eq(1L), isNull(GuestCheckoutRequest.class))).thenReturn(response);
+        when(orderService.placeOrder(eq(1L), isNull(CheckoutRequest.class))).thenReturn(response);
 
         mockMvc.perform(post("/v1/orders")
                         .principal(createAuth("testuser"))

@@ -2,6 +2,7 @@ package com.nathanaeldorsey.stormmarket.auth;
 
 import com.nathanaeldorsey.stormmarket.user.User;
 import java.time.Instant;
+import java.util.UUID;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Service;
  * Issues signed JWT access tokens and refresh tokens for authenticated users.
  *
  * Access token: 1 hour expiry, contains role claim for authorization
- * Refresh token: 30 days expiry, type=refresh claim for token rotation
+ * Refresh token: 30 days expiry, type=refresh claim for token rotation, includes jti
  */
 public class JwtService {
     private final JwtEncoder jwtEncoder;
@@ -43,23 +44,35 @@ public class JwtService {
     }
 
     /**
-     * Generates a signed JWT refresh token for the given user.
+     * Generates a signed JWT refresh token for the given user with a unique token ID (jti).
      *
      * @param user the authenticated user
+     * @param tokenId unique token identifier (jti claim)
      * @return the signed JWT refresh token value string
      */
-    public String generateRefreshToken(User user) {
+    public String generateRefreshToken(User user, String tokenId) {
         Instant now = Instant.now();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(user.getUsername())
                 .claim("role", user.getRole().name())
                 .claim("type", "refresh")
+                .claim("jti", tokenId)
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(REFRESH_TOKEN_EXPIRY_SECONDS))
                 .build();
 
         return jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
+    }
+
+    /**
+     * Generates a signed JWT refresh token with a randomly generated token ID.
+     *
+     * @param user the authenticated user
+     * @return the signed JWT refresh token value string
+     */
+    public String generateRefreshToken(User user) {
+        return generateRefreshToken(user, UUID.randomUUID().toString());
     }
 
     /**

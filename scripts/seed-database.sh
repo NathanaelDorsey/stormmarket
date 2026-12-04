@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Seed Database Script
-# Runs the V99 seed migration against a specified database
+# Runs the V27 seed migration against a specified database
 # Usage: ./scripts/seed-database.sh [local|demo|prod] [custom-jdbc-url]
 #
 
@@ -41,7 +41,7 @@ case $PROFILE in
         ;;
     prod)
         echo -e "${RED}ERROR: Seeding production database is not allowed!${NC}"
-        echo -e "${RED}The V99 seed migration is excluded from production profile.${NC}"
+        echo -e "${RED}The V27 seed migration is excluded from production profile.${NC}"
         exit 1
         ;;
     *)
@@ -69,8 +69,8 @@ for i in {1..30}; do
     sleep 2
 done
 
-# Run Flyway migration for seed data only
-echo -e "${YELLOW}Running seed migration (V99)...${NC}"
+# Run Flyway migration for seed data only (V27)
+echo -e "${YELLOW}Running seed migration (V27)...${NC}"
 
 # Use Maven to run Flyway with the seed migration
 ./mvnw flyway:migrate \
@@ -78,7 +78,7 @@ echo -e "${YELLOW}Running seed migration (V99)...${NC}"
     -Dflyway.user="$DB_USER" \
     -Dflyway.password="$DB_PASS" \
     -Dflyway.locations=filesystem:src/main/resources/db/migration \
-    -Dflyway.target=99 \
+    -Dflyway.target=27 \
     -Dflyway.baselineOnMigrate=true \
     -Dspring.profiles.active=$PROFILE
 

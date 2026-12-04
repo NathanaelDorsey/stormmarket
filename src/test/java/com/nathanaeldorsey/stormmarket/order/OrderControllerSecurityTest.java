@@ -70,7 +70,7 @@ class OrderControllerSecurityTest {
 
         mockMvc.perform(post("/v1/orders")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"john@example.com\",\"addressLine1\":\"123 Main St\",\"city\":\"City\",\"state\":\"ST\",\"postalCode\":\"12345\",\"country\":\"USA\",\"shippingMethod\":\"STANDARD\",\"paymentMethod\":\"CREDIT_CARD\"}"))
+                        .content("{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"john@example.com\",\"phone\":\"+1-555-1234\",\"address\":\"123 Main St, City, ST 12345\"}"))
                 .andExpect(status().isCreated());
     }
 

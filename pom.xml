@@ -220,7 +220,7 @@
                         </palantirJavaFormat>
                         <removeUnusedImports/>
                         </java>
-                        <skip>true</skip>
+                        <skip>false</skip>
                 </configuration>
                 <executions>
                     <execution>
