@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
  *
  * Access token: 1 hour expiry, contains role claim for authorization
  * Refresh token: 30 days expiry, type=refresh claim for token rotation, includes jti
+ *
+ * Supports both RS256 and HS256 algorithms based on configuration.
+ * The algorithm is inferred from the key type used by the JwtEncoder.
  */
 public class JwtService {
     private final JwtEncoder jwtEncoder;
