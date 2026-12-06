@@ -42,6 +42,9 @@ jobs:
           chmod 644 src/test/resources/jwt/*.pem
 
       - name: Start Spring Boot App
+        env:
+          STORMMARKET_JWT_PRIVATE_KEY_LOCATION: classpath:jwt/private-key.pem
+          STORMMARKET_JWT_PUBLIC_KEY_LOCATION: classpath:jwt/public-key.pem
         run: |
           chmod +x ./mvnw
           ./mvnw spring-boot:run \
