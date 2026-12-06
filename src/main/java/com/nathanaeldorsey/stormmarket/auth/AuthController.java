@@ -6,7 +6,6 @@ import com.nathanaeldorsey.stormmarket.user.UserResponse;
 import com.nathanaeldorsey.stormmarket.user.UserService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -16,7 +15,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -31,7 +29,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final UserService userService;
     private final AuthService authService;
-    private final RSAPublicKey rsaPublicKey;
+    private final JwtDecoder refreshTokenDecoder;
     private final ObservabilityConfig.StormMarketMetrics metrics;
 
     /**
@@ -146,9 +144,7 @@ public class AuthController {
         } else if (refreshToken != null && !refreshToken.isBlank()) {
             // Fallback: extract user from refresh token cookie
             try {
-                JwtDecoder decoder =
-                        NimbusJwtDecoder.withPublicKey(rsaPublicKey).build();
-                Jwt jwt = decoder.decode(refreshToken);
+                Jwt jwt = refreshTokenDecoder.decode(refreshToken);
                 if ("refresh".equals(jwt.getClaim("type"))) {
                     String username = jwt.getSubject();
                     authService.revokeAllUserTokens(username);
