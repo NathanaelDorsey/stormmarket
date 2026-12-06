@@ -43,14 +43,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-
 
-      - name: Generate test JWT keys for build
+      - name: Generate test JWT keys for test profile
         run: |
-          mkdir -p src/main/resources/jwt src/test/resources/jwt
-          # Generate ephemeral 4096-bit RSA keys for test/profile use
+          mkdir -p src/test/resources/jwt
+          # Generate ephemeral 4096-bit RSA keys for test profile only
+          # These keys are NOT copied to main resources, so they won't be baked into the JAR/image
           openssl genrsa -out src/test/resources/jwt/private-key.pem 4096
           openssl rsa -in src/test/resources/jwt/private-key.pem -pubout -out src/test/resources/jwt/public-key.pem
-          cp src/test/resources/jwt/* src/main/resources/jwt/
-          chmod 644 src/main/resources/jwt/*.pem src/test/resources/jwt/*.pem
+          chmod 644 src/test/resources/jwt/*.pem
 
       - name: Build with Maven
         run: ./mvnw clean package -DskipTests -B
