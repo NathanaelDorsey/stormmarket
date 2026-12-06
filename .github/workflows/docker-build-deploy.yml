@@ -186,7 +186,9 @@ jobs:
       - name: Generate test JWT keys
         run: |
           mkdir -p /tmp/jwt
-          openssl genrsa -out /tmp/jwt/private-key.pem 2048
+          # Test-only ephemeral keys: 4096-bit RSA for stronger test security
+          # These keys are generated fresh per CI run and never used in production
+          openssl genrsa -out /tmp/jwt/private-key.pem 4096
           openssl rsa -in /tmp/jwt/private-key.pem -pubout -out /tmp/jwt/public-key.pem
           chmod 644 /tmp/jwt/*.pem
 

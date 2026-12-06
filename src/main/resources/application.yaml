@@ -91,6 +91,11 @@ stormmarket:
   jwt:
     private-key-location: ${STORMMARKET_JWT_PRIVATE_KEY_LOCATION:classpath:jwt/private-key.pem}
     public-key-location: ${STORMMARKET_JWT_PUBLIC_KEY_LOCATION:classpath:jwt/public-key.pem}
+    # JWT signing algorithm: RS256 (default, asymmetric) or HS256 (symmetric, quantum-resistant)
+    # HS256 with 256-bit secret provides 128-bit post-quantum security (Grover's algorithm)
+    # When using HS256, configure hs256-secret (base64-encoded 32+ bytes)
+    algorithm: ${STORMMARKET_JWT_ALGORITHM:RS256}
+    hs256-secret: ${STORMMARKET_JWT_HS256_SECRET:}
   file:
     storage:
       type: ${STORMMARKET_FILE_STORAGE_TYPE:local}
