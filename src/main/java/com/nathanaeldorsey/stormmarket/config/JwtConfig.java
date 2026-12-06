@@ -61,6 +61,23 @@ public class JwtConfig {
     }
 
     /**
+     * Validates that RSA key locations are provided when RS256 algorithm is selected.
+     * Throws IllegalStateException with clear message if keys are missing.
+     */
+    private static void validateRsaKeyLocations(String publicKeyLocation, String privateKeyLocation) {
+        if (publicKeyLocation == null || publicKeyLocation.isBlank()) {
+            throw new IllegalStateException(
+                    "RS256 algorithm selected but stormmarket.jwt.public-key-location is not configured. "
+                            + "Set STORMMARKET_JWT_PUBLIC_KEY_LOCATION or stormmarket.jwt.public-key-location.");
+        }
+        if (privateKeyLocation == null || privateKeyLocation.isBlank()) {
+            throw new IllegalStateException(
+                    "RS256 algorithm selected but stormmarket.jwt.private-key-location is not configured. "
+                            + "Set STORMMARKET_JWT_PRIVATE_KEY_LOCATION or stormmarket.jwt.private-key-location.");
+        }
+    }
+
+    /**
      * Condition that matches when JWT algorithm is HS256.
      * Used for HS256-specific beans.
      */
@@ -76,20 +93,25 @@ public class JwtConfig {
      * Loads the RSA public key from a PEM file.
      * Only loaded when algorithm is RS256 (default).
      * In HS256 mode, this bean is not created, allowing startup without RSA keys.
+     * Requires explicit configuration of stormmarket.jwt.public-key-location.
      *
-     * @param location the key file location
+     * @param publicKeyLocation the public key file location
+     * @param privateKeyLocation the private key file location (for validation)
      * @return the RSA public key
      * @throws IOException if the key file cannot be read
      */
     @Bean
     @Conditional(Rs256Condition.class)
     public RSAPublicKey rsaPublicKey(
-            @Value(
-                            "${STORMMARKET_JWT_PUBLIC_KEY_LOCATION:${stormmarket.jwt.public-key-location:classpath:jwt/public-key.pem}}")
-                    String location)
+            @Value("${STORMMARKET_JWT_PUBLIC_KEY_LOCATION:${stormmarket.jwt.public-key-location:}}")
+                    String publicKeyLocation,
+            @Value("${STORMMARKET_JWT_PRIVATE_KEY_LOCATION:${stormmarket.jwt.private-key-location:}}")
+                    String privateKeyLocation)
             throws IOException {
 
-        Resource resource = resolveResource(location);
+        validateRsaKeyLocations(publicKeyLocation, privateKeyLocation);
+
+        Resource resource = resolveResource(publicKeyLocation);
 
         try (InputStream input = resource.getInputStream()) {
             return RsaKeyConverters.x509().convert(input);
@@ -100,20 +122,25 @@ public class JwtConfig {
      * Loads the RSA private key from a PEM file.
      * Only loaded when algorithm is RS256 (default).
      * In HS256 mode, this bean is not created, allowing startup without RSA keys.
+     * Requires explicit configuration of stormmarket.jwt.private-key-location.
      *
-     * @param location the key file location
+     * @param publicKeyLocation the public key file location (for validation)
+     * @param privateKeyLocation the private key file location
      * @return the RSA private key
      * @throws IOException if the key file cannot be read
      */
     @Bean
     @Conditional(Rs256Condition.class)
     public RSAPrivateKey rsaPrivateKey(
-            @Value(
-                            "${STORMMARKET_JWT_PRIVATE_KEY_LOCATION:${stormmarket.jwt.private-key-location:classpath:jwt/private-key.pem}}")
-                    String location)
+            @Value("${STORMMARKET_JWT_PUBLIC_KEY_LOCATION:${stormmarket.jwt.public-key-location:}}")
+                    String publicKeyLocation,
+            @Value("${STORMMARKET_JWT_PRIVATE_KEY_LOCATION:${stormmarket.jwt.private-key-location:}}")
+                    String privateKeyLocation)
             throws IOException {
 
-        Resource resource = resolveResource(location);
+        validateRsaKeyLocations(publicKeyLocation, privateKeyLocation);
+
+        Resource resource = resolveResource(privateKeyLocation);
 
         try (InputStream input = resource.getInputStream()) {
             return RsaKeyConverters.pkcs8().convert(input);

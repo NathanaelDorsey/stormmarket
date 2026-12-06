@@ -47,3 +47,12 @@ server:
 h2:
   console:
     enabled: false
+
+# JWT Configuration - Production requires explicit key locations
+# No defaults to prevent accidental use of test/committed keys
+stormmarket:
+  jwt:
+    private-key-location: ${STORMMARKET_JWT_PRIVATE_KEY_LOCATION:}
+    public-key-location: ${STORMMARKET_JWT_PUBLIC_KEY_LOCATION:}
+    algorithm: ${STORMMARKET_JWT_ALGORITHM:RS256}
+    hs256-secret: ${STORMMARKET_JWT_HS256_SECRET:}
