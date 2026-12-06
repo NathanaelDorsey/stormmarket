@@ -210,6 +210,27 @@ SERVER_SERVLET_COOKIE_SAME_SITE=none
 ALLOWED_ORIGINS=https://app.example.com
 ```
 
+#### Post-Quantum TLS Configuration (Recommended)
+
+For quantum readiness, configure nginx with explicit hybrid ML-KEM key exchange groups (requires OpenSSL 3.5+ and nginx built against it). Add to your `nginx.conf`:
+
+```nginx
+# Post-quantum ready TLS configuration:
+# - Explicit curve preferences for hybrid ML-KEM (X25519MLKEM768) key exchange
+#   Requires OpenSSL 3.5+ and nginx built against it
+# - Strong cipher suites with forward secrecy
+ssl_ciphers 'TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256';
+ssl_ecdh_curve X25519:X25519MLKEM768:secp384r1:secp256r1;
+ssl_conf_command Groups X25519MLKEM768:X25519:secp384r1:secp256r1;
+```
+
+**Requirements:**
+- OpenSSL 3.5+ (provides hybrid ML-KEM support)
+- Nginx built against OpenSSL 3.5+
+- Modern client support (browsers with ML-KEM support)
+
+See `nginx/nginx.conf` in the repository for the complete reference configuration.
+
 **SSL with Let's Encrypt**:
 ```bash
 sudo certbot --nginx -d app.example.com -d api.example.com
@@ -293,9 +314,11 @@ networks:
 
 ## JWT Key Generation
 
+### RSA (RS256) — Default, Asymmetric
+
 ```bash
-# Generate RSA key pair
-openssl genrsa -out private-key.pem 2048
+# Generate RSA key pair (4096-bit recommended for production)
+openssl genrsa -out private-key.pem 4096
 openssl rsa -in private-key.pem -pubout -out public-key.pem
 
 # Convert to PKCS#8 (required by Spring)
@@ -304,6 +327,38 @@ openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in private-key.pem -out 
 # Use private-key-pkcs8.pem for STORMMARKET_JWT_PRIVATE_KEY_LOCATION
 # Use public-key.pem for STORMMARKET_JWT_PUBLIC_KEY_LOCATION
 ```
+
+### HS256 — Quantum-Resistant Symmetric Alternative (Optional)
+
+For quantum readiness, this service supports HS256 when a single service both issues and verifies tokens. HS256 with a 256-bit secret provides 128-bit post-quantum security (Grover's algorithm).
+
+```bash
+# Generate 256-bit (32-byte) base64-encoded secret
+openssl rand -base64 32
+
+# Example output: a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u=
+# Use this value for STORMMARKET_JWT_HS256_SECRET
+```
+
+**Enable HS256 in production:**
+
+```bash
+# Add to environment (e.g., docker-compose, k8s, systemd)
+STORMMARKET_JWT_ALGORITHM=HS256
+STORMMARKET_JWT_HS256_SECRET=<base64-encoded-32-byte-secret>
+```
+
+**Algorithm Selection Guide:**
+
+| Algorithm | Use Case | Quantum Resistance | Key Management |
+|-----------|----------|-------------------|----------------|
+| RS256 (default) | Multi-service verification, public key rotation | Vulnerable to Shor's algorithm | Asymmetric, rotatable public key |
+| HS256 | Single service issues + verifies | 128-bit post-quantum (Grover) | Symmetric, single secret |
+
+**Migration Path:**
+1. **Immediate**: Deploy with default RS256 (backward compatible)
+2. **Short-term**: Generate 256-bit secret, enable HS256 for quantum-resistant signing
+3. **Long-term**: Migrate to post-quantum JOSE algorithms (ML-DSA, SLH-DSA) when available in Nimbus/Jose4j
 
 ---
 
