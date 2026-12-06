@@ -11,9 +11,7 @@ jobs:
     name: Run Postman API Tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      STORMMARKET_JWT_PRIVATE_KEY_LOCATION: classpath:jwt/private-key.pem
-      STORMMARKET_JWT_PUBLIC_KEY_LOCATION: classpath:jwt/public-key.pem
+    # No classpath defaults - test profile loads keys from test classpath
 
     steps:
       - name: Checkout repository
@@ -34,10 +32,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-
 
-      - name: Copy test JWT keys
+      - name: Generate test JWT keys for test profile
         run: |
-          mkdir -p src/main/resources/jwt
-          cp src/test/resources/jwt/* src/main/resources/jwt/
+          mkdir -p src/test/resources/jwt
+          # Generate ephemeral 4096-bit RSA keys for test profile only
+          # These keys are NOT copied to main resources, so they won't be baked into the JAR/image
+          openssl genrsa -out src/test/resources/jwt/private-key.pem 4096
+          openssl rsa -in src/test/resources/jwt/private-key.pem -pubout -out src/test/resources/jwt/public-key.pem
+          chmod 644 src/test/resources/jwt/*.pem
 
       - name: Start Spring Boot App
         run: |

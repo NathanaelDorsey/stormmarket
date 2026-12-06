@@ -25,15 +25,19 @@ jobs:
       - name: Cache Maven packages
         uses: actions/cache@v4
         with:
-          path: ~/.m2/repository
+          path: ~/.m2.repository
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             ${{ runner.os }}-maven-
 
-      - name: Copy test JWT keys
+      - name: Generate test JWT keys for test profile
         run: |
-          mkdir -p src/main/resources/jwt
-          cp src/test/resources/jwt/* src/main/resources/jwt/
+          mkdir -p src/test/resources/jwt
+          # Generate ephemeral 4096-bit RSA keys for test profile only
+          # These keys are NOT copied to main resources, so they won't be baked into the JAR/image
+          openssl genrsa -out src/test/resources/jwt/private-key.pem 4096
+          openssl rsa -in src/test/resources/jwt/private-key.pem -pubout -out src/test/resources/jwt/public-key.pem
+          chmod 644 src/test/resources/jwt/*.pem
 
       - name: Start Spring Boot App
         run: |
