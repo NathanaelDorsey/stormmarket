@@ -28,11 +28,11 @@ RUN set -eu && \
         fi; \
     done
 
-# Copy source code and JWT keys (so they get packaged by Spring Boot plugin)
+# Copy source code (JWT keys are loaded from environment variables in production,
+# not from classpath defaults which would expose test keys)
 COPY src ./src
-COPY src/test/resources/jwt src/main/resources/jwt
 
-# Build with Spring Boot plugin (packages JWT keys in BOOT-INF/classes/jwt/)
+# Build with Spring Boot plugin (JWT keys loaded from environment at runtime)
 # Retry build with exponential backoff to handle transient network issues
 RUN set -eu && \
     delay=2 && \
@@ -66,7 +66,7 @@ RUN addgroup -g 1000 -S stormmarket \
 
 WORKDIR /app
 
-# Copy the built JAR (JWT keys already in BOOT-INF/classes/jwt/)
+# Copy the built JAR (JWT keys loaded from environment at runtime)
 COPY --from=builder /app/target/stormmarket-*.jar app.jar
 
 # Create directories for file uploads and set permissions

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.nathanaeldorsey.stormmarket.user.*;
-import java.security.interfaces.RSAPublicKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 @ExtendWith(MockitoExtension.class)
 /**
@@ -34,7 +34,7 @@ class AuthServiceTest {
     private JwtService jwtService;
 
     @Mock
-    private RSAPublicKey rsaPublicKey;
+    private JwtDecoder refreshTokenDecoder;
 
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
@@ -44,7 +44,7 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(
-                userRepository, passwordEncoder, userMapper, jwtService, rsaPublicKey, refreshTokenRepository);
+                userRepository, passwordEncoder, userMapper, jwtService, refreshTokenDecoder, refreshTokenRepository);
     }
 
     @Test

@@ -26,27 +26,33 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4  # v4.2.2
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v5  # v5
         with:
           distribution: 'temurin'
           java-version: '25'
           cache: 'maven'
 
       - name: Cache Maven packages
-        uses: actions/cache@v4
+        uses: actions/cache@v4  # v4.2.1
         with:
-          path: ~/.m2/repository
+          path: ~/.m2.repository
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             ${{ runner.os }}-maven-
 
-      - name: Copy test JWT keys to main resources
+      - name: Generate test JWT keys for test profile
         run: |
-          mkdir -p src/main/resources/jwt
-          cp src/test/resources/jwt/* src/main/resources/jwt/
+          mkdir -p src/test/resources/jwt src/main/resources/jwt
+          # Generate ephemeral 4096-bit RSA keys for test profile
+          # Copy to main resources so they're on classpath when running spring-boot:run
+          openssl genrsa -out src/test/resources/jwt/private-key.pem 4096
+          openssl rsa -in src/test/resources/jwt/private-key.pem -pubout -out src/test/resources/jwt/public-key.pem
+          cp src/test/resources/jwt/private-key.pem src/main/resources/jwt/private-key.pem
+          cp src/test/resources/jwt/public-key.pem src/main/resources/jwt/public-key.pem
+          chmod 644 src/test/resources/jwt/*.pem src/main/resources/jwt/*.pem
 
       - name: Build with Maven
         run: ./mvnw clean package -DskipTests -B
@@ -61,11 +67,11 @@ jobs:
         run: ./mvnw spotless:check -Dspring.profiles.active=test
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v3  # v3.10.0
 
       - name: Log in to Container Registry
         if: github.event_name != 'pull_request' && github.repository_owner == 'NathanaelDorsey'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v3  # v3.4.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -75,7 +81,7 @@ jobs:
 
       - name: Extract metadata for Docker
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v5  # v5.7.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -89,7 +95,7 @@ jobs:
       - name: Build and push Docker image
         id: build
         if: github.event_name != 'pull_request' && github.repository_owner == 'NathanaelDorsey'
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v5  # v6.15.0
         with:
           context: .
           push: true
@@ -112,7 +118,7 @@ jobs:
           docker build --load -t stormmarket:test .
 
       - name: Upload Docker image digest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4  # v4.6.1
         with:
           name: docker-image-digest
           path: |
@@ -127,13 +133,13 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == 'NathanaelDorsey'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4  # v4.2.2
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v3  # v3.10.0
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v3  # v3.4.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -186,7 +192,9 @@ jobs:
       - name: Generate test JWT keys
         run: |
           mkdir -p /tmp/jwt
-          openssl genrsa -out /tmp/jwt/private-key.pem 2048
+          # Test-only ephemeral keys: 4096-bit RSA for stronger test security
+          # These keys are generated fresh per CI run and never used in production
+          openssl genrsa -out /tmp/jwt/private-key.pem 4096
           openssl rsa -in /tmp/jwt/private-key.pem -pubout -out /tmp/jwt/public-key.pem
           chmod 644 /tmp/jwt/*.pem
 
@@ -257,7 +265,7 @@ jobs:
           printf 'USER_TOKEN=%s\n' "$USER_TOKEN" >> "$GITHUB_ENV"
 
       - name: Run Postman Collection (Admin) - Docker
-        uses: postmanlabs/postman-cli-action@v1
+        uses: postmanlabs/postman-cli-action@v1  # v1
         with:
           command: >-
             collection run ./postman/collections/Storm_Market_API.json
@@ -267,7 +275,7 @@ jobs:
             --output docker-admin-results.json
 
       - name: Run Postman Collection (User) - Docker
-        uses: postmanlabs/postman-cli-action@v1
+        uses: postmanlabs/postman-cli-action@v1  # v1
         with:
           command: >-
             collection run ./postman/collections/Storm_Market_API.json
@@ -278,7 +286,7 @@ jobs:
 
       - name: Upload Docker test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4  # v4.6.1
         with:
           name: docker-postman-results
           path: |
@@ -291,7 +299,7 @@ jobs:
 
       - name: Upload container logs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4  # v4.6.1
         with:
           name: docker-test-logs
           path: stormmarket-test.log
@@ -356,7 +364,7 @@ jobs:
           # Add production smoke tests here
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v1  # v1.1.0
         with:
           generate_release_notes: true
           draft: false

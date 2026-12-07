@@ -7,16 +7,15 @@ import com.nathanaeldorsey.stormmarket.user.UserResponse;
 import jakarta.transaction.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -34,7 +33,10 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
     private final JwtService jwtService;
-    private final RSAPublicKey rsaPublicKey;
+
+    @Qualifier("refreshTokenDecoder")
+    private final JwtDecoder refreshTokenDecoder;
+
     private final RefreshTokenRepository refreshTokenRepository;
 
     /**
@@ -73,6 +75,16 @@ public class AuthService {
     }
 
     /**
+     * Gets the refresh token decoder used for verifying refresh tokens.
+     * Exposed for testing purposes.
+     *
+     * @return the refresh token JWT decoder
+     */
+    public JwtDecoder getRefreshTokenDecoder() {
+        return refreshTokenDecoder;
+    }
+
+    /**
      * Gets the current user by username.
      *
      * @param username the authenticated username
@@ -97,8 +109,7 @@ public class AuthService {
     @Transactional
     public LoginResponse refreshToken(String refreshToken) {
         try {
-            JwtDecoder decoder = NimbusJwtDecoder.withPublicKey(rsaPublicKey).build();
-            Jwt jwt = decoder.decode(refreshToken);
+            Jwt jwt = refreshTokenDecoder.decode(refreshToken);
 
             // Verify it's a refresh token
             if (!"refresh".equals(jwt.getClaim("type"))) {
