@@ -150,10 +150,21 @@ jobs:
           IMAGE_TAG=$(echo "${{ needs.build-and-test.outputs.image-tag }}" | head -n1)
           docker pull $IMAGE_TAG
 
+      - name: Generate test JWT keys
+        run: |
+          mkdir -p /tmp/jwt
+          # Generate ephemeral 4096-bit RSA keys for test profile only
+          # These keys are generated fresh per CI run and never used in production
+          openssl genrsa -out /tmp/jwt/private-key.pem 4096
+          openssl rsa -in /tmp/jwt/private-key.pem -pubout -out /tmp/jwt/public-key.pem
+          chmod 644 /tmp/jwt/*.pem
+
       - name: Copy test JWT keys to main resources
         run: |
           mkdir -p src/main/resources/jwt
-          cp src/test/resources/jwt/* src/main/resources/jwt/
+          cp /tmp/jwt/private-key.pem src/main/resources/jwt/private-key.pem
+          cp /tmp/jwt/public-key.pem src/main/resources/jwt/public-key.pem
+          chmod 644 src/main/resources/jwt/*.pem
 
       # Create a shared network for containers to communicate
       - name: Create Docker network
@@ -188,15 +199,6 @@ jobs:
           echo "MySQL failed to start"
           docker logs mysql-test
           exit 1
-
-      - name: Generate test JWT keys
-        run: |
-          mkdir -p /tmp/jwt
-          # Test-only ephemeral keys: 4096-bit RSA for stronger test security
-          # These keys are generated fresh per CI run and never used in production
-          openssl genrsa -out /tmp/jwt/private-key.pem 4096
-          openssl rsa -in /tmp/jwt/private-key.pem -pubout -out /tmp/jwt/public-key.pem
-          chmod 644 /tmp/jwt/*.pem
 
       - name: Start Storm Market container
         run: |
