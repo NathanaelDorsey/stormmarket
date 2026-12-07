@@ -186,7 +186,7 @@ buildNumber.properties
 # https://github.com/takari/maven-wrapper#usage-without-binary-jar
 
 
-# End of https://www.toptal.com/developers/gitignore/api/maven,intellij+all!/src/main/java/com/nathanaeldorsey/stormmarket/auth/private.pem
+# End of https://www.toptal.com/developers/gitignore/api/maven,intellij+all
 
 DEPENDENCIES.md
 
