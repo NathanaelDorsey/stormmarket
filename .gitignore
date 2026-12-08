@@ -193,3 +193,11 @@ DEPENDENCIES.md
 DEVELOPER_GUIDE.md
 GREPTILE_FINDINGS.md
 postman-results.json/
+
+# Dependencies (never commit)
+node_modules/
+
+# CodeRabbit setup scripts (local tooling, not source)
+coderabbit-setup.sh
+coderabbit-startup.sh
+coderabbit-startup-instructions.md
