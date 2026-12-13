@@ -201,3 +201,4 @@ node_modules/
 coderabbit-setup.sh
 coderabbit-startup.sh
 coderabbit-startup-instructions.md
+.pi/
